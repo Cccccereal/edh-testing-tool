@@ -4,18 +4,54 @@
   "status": 200,
   "body": {
     "suggestions": [
-      "Atraxa's Fall",
-      "Atraxi Warden",
-      "Atraxa's Skitterfang",
-      "Atraxa, Grand Unifier",
-      "Atraxa, Praetors' Voice",
-      "Heat Ray",
-      "Cobra Trap",
-      "Hapatra's Mark",
-      "Hydra Trainer",
-      "Kishla Trawlers",
-      "Cloudgoat Ranger",
-      "Peema Trailblazer"
+      {
+        "chinese": "",
+        "name": "Atraxa's Fall"
+      },
+      {
+        "chinese": "",
+        "name": "Atraxi Warden"
+      },
+      {
+        "chinese": "",
+        "name": "Atraxa's Skitterfang"
+      },
+      {
+        "chinese": "",
+        "name": "Atraxa, Grand Unifier"
+      },
+      {
+        "chinese": "",
+        "name": "Atraxa, Praetors' Voice"
+      },
+      {
+        "chinese": "",
+        "name": "Heat Ray"
+      },
+      {
+        "chinese": "",
+        "name": "Cobra Trap"
+      },
+      {
+        "chinese": "",
+        "name": "Hapatra's Mark"
+      },
+      {
+        "chinese": "",
+        "name": "Hydra Trainer"
+      },
+      {
+        "chinese": "",
+        "name": "Kishla Trawlers"
+      },
+      {
+        "chinese": "",
+        "name": "Cloudgoat Ranger"
+      },
+      {
+        "chinese": "",
+        "name": "Peema Trailblazer"
+      }
     ]
   }
 }
