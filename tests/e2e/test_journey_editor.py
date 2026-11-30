@@ -1,6 +1,6 @@
 """旅程④：编辑器加减卡 → 即时测算对比 → 导出（全栈）。
 
-「单卡替换预览」弹窗已下线，当前等价旅程是牌表抽屉里 +/− 改牌、
+「单卡替换预览」弹窗已下线，当前等价旅程是牌表侧栏里 +/− 改牌、
 「重新测算」跑一遍完整分析流水线并渲染基线 vs 当前的 delta 表，
 最后导出编辑后的牌表文本。第二次分析走真实 Go 编排（stub 上游），
 X-Cache 应为 miss——编辑后的牌表是新的缓存 key。
@@ -19,11 +19,10 @@ def test_editor_recompare_and_export_journey(page, stubbed_server):
     _, payload = submit_analyze(page, url=CANONICAL_URL)
     wait_for_results(page)
 
-    # 分析完成后牌表抽屉保持收起——结果页先让人看评分；从导航拉出来后编辑器就绪。
-    # 注：#deck-drawer 是零宽定位容器，可见性要断 .deck-drawer-panel。
-    expect(page.locator("#deck-drawer")).to_be_hidden()
-    page.click("[data-deck-drawer-open]")
-    expect(page.locator(".deck-drawer-panel")).to_be_visible()
+    # 分析完成后牌表侧栏保持收起——结果页先让人看评分；从导航打开后编辑器就绪。
+    expect(page.locator("#deck-pane")).to_be_hidden()
+    page.click("[data-deck-pane-open]")
+    expect(page.locator("#deck-pane")).to_be_visible()
     drawer_list = page.locator("#deck-card-list")
     expect(drawer_list).to_be_visible()
     assert drawer_list.locator("[data-card-add]").count() > 0
@@ -82,8 +81,8 @@ def test_editor_export_downloads_when_clipboard_is_unavailable(page, stubbed_ser
     open_home(page)
     submit_analyze(page, url=CANONICAL_URL)
     wait_for_results(page)
-    page.click("[data-deck-drawer-open]")
-    expect(page.locator(".deck-drawer-panel")).to_be_visible()
+    page.click("[data-deck-pane-open]")
+    expect(page.locator("#deck-pane")).to_be_visible()
 
     with page.expect_download() as download_info:
         page.click("#editor-export")

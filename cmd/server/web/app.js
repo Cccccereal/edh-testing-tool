@@ -50,7 +50,9 @@ const editorVersionsPanel = document.querySelector('#editor-versions-panel');
 const editorVersionsList = document.querySelector('#editor-versions-list');
 const editorDirtyNote = document.querySelector('#editor-dirty-note');
 const decklistFilterNote = document.querySelector('#decklist-filter-note');
-const deckDrawer = document.querySelector('#deck-drawer');
+const deckPane = document.querySelector('#deck-pane');
+const deckNavToggle = document.querySelector('[data-deck-pane-open]');
+const deckPaneTitle = document.querySelector('#deck-pane-title');
 // Mana-value bucket currently selected on the curve (null = show the whole deck).
 // Clicking the bucket's bar again clears the filter; a re-render resets it.
 let curveSelectedMv = null;
@@ -428,6 +430,7 @@ function openBuilder() {
   resultsView.hidden = true;
   builderView.hidden = false;
   hideDeckSummary();
+  closeDeckPane({ focus: false });
   window.scrollTo(0, 0);
   builderCommanderInput.focus();
 }
@@ -1405,6 +1408,11 @@ retryButton?.addEventListener('click', () => {
 });
 
 navBackButton?.addEventListener('click', () => {
+  // 窄屏牌表整页开着时，返回键先回结果页（标签此时是「返回结果」）
+  if (deckPageActive) {
+    closeDeckPane();
+    return;
+  }
   showInputView();
   input.focus();
 });
@@ -1430,8 +1438,6 @@ document.addEventListener('click', (event) => {
   renderManaValueDrill();
   // Re-render from the current editor state so the filter applies to live edits too.
   renderDeckCards(editorCards.length ? editorCards : currentDeckCards);
-  // 该档的牌就在曲线旁，柱子旁那份钉住的名称列表不必再留
-  hideListPreview();
 });
 
 // Theme toggle
@@ -1452,55 +1458,105 @@ try {
   }
 } catch { /* 存储不可用就保持默认暗色 */ }
 
-// 打开右侧牌表编辑抽屉：把录入/删改牌表的操作区随时拉出来列表内容在
-// renderDeckCards 里已经渲染，这里只负责显隐与滚动锁定
-// 滚动锁定只发生在展开态（面板占据右侧、遮罩透明不挡内容）；收起成窄条后
-// 立即解除锁定，页面恢复上下滚动
-function openDeckDrawer() {
-  if (!deckDrawer) return;
-  deckDrawer.hidden = false;
-  document.body.style.overflow = 'hidden';
-  const panel = document.querySelector('.deck-drawer-panel');
-  panel?.classList.remove('is-collapsed');
-  syncDeckDrawerToggle(false);
-  // 抽屉多半是收着的时候列表渲染的，预览栏要等露出来再落位
-  syncDeckPaneDefault();
-  // 滚到主体（筛选提示 + 预览栏 + 牌表）的顶部：筛选提示排在列表上方，
-  // 只滚列表的话它会留在可视区外
-  document.querySelector('.deck-drawer-body')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// --- 牌表侧栏（宽屏右栏 / 窄屏整页） -------------------------------------------
+// 宽屏（≥1200px）：牌表是结果右侧的常驻栏，文档流的一部分——不遮内容、不锁
+// 滚动，开合只是布局切换（非模态）。窄屏：与输入页/结果页平级的整页，Esc 或
+// 「返回结果」回结果页并还原滚动位置。开合选择记在本机，下次分析宽屏接着开。
+const deckWideQuery = window.matchMedia('(min-width: 1200px)');
+const DECK_PANE_KEY = 'powerlevel.deck.pane.v1';
+let deckPageActive = false; // 窄屏整页态：结果区被换下
+let deckPageScrollY = 0;    // 进整页前的滚动位置，回去时还原
+
+function deckPanePref() {
+  try { return localStorage.getItem(DECK_PANE_KEY) === 'open' ? 'open' : 'closed'; } catch { return 'closed'; }
 }
-function closeDeckDrawer() {
-  if (!deckDrawer) return;
-  deckDrawer.hidden = true;
-  document.body.style.overflow = '';
+function rememberDeckPane(open) {
+  try { localStorage.setItem(DECK_PANE_KEY, open ? 'open' : 'closed'); } catch { /* 存储不可用就只在本次会话生效 */ }
 }
-// 收起/展开：展开时锁滚动（面板盖住交互区），收起成窄条时解除锁定，
-// 让用户能正常滚动页面看分析结果
+
+// 焦点落点：开 → 侧栏题头（tabindex=-1）；关 → 导航上的「牌表编辑」钮
+function openDeckPane({ focus = true } = {}) {
+  if (!deckPane || !deckPane.hidden) return;
+  deckPane.hidden = false;
+  rememberDeckPane(true);
+  syncDeckPaneMode();
+  syncDeckPaneToggleState();
+  if (focus) deckPaneTitle?.focus();
+}
+function closeDeckPane({ focus = true } = {}) {
+  if (!deckPane || deckPane.hidden) return;
+  deckPane.hidden = true;
+  rememberDeckPane(false);
+  syncDeckPaneMode();
+  syncDeckPaneToggleState();
+  if (focus) deckNavToggle?.focus();
+}
+function syncDeckPaneToggleState() {
+  deckNavToggle?.setAttribute('aria-expanded', String(Boolean(deckPane && !deckPane.hidden)));
+}
+
+// 宽窄切换/开合时的两侧同步：宽屏 → 结果区在左、侧栏在右（body.deck-pane-open
+// 决定两列网格）；窄屏 → 结果区换下、侧栏整页，导航链接藏起、返回键改指结果页
+function syncDeckPaneMode() {
+  const open = Boolean(deckPane && !deckPane.hidden);
+  document.body.classList.toggle('deck-pane-open', open && deckWideQuery.matches);
+  if (!open || deckWideQuery.matches) {
+    // 收起，或宽屏下的常驻栏：整页态在此收场（结果区翻回来、滚动位置还原）
+    if (deckPageActive) {
+      deckPageActive = false;
+      if (!resultsView.hidden) results.hidden = false;
+      window.scrollTo(0, deckPageScrollY);
+    }
+    restoreDeckChrome();
+  } else {
+    if (!deckPageActive) {
+      deckPageActive = true;
+      deckPageScrollY = window.scrollY;
+    }
+    results.hidden = true;
+    window.scrollTo(0, 0);
+    enterDeckChrome();
+  }
+  if (deckPane && !deckPane.hidden) {
+    const closeButton = document.querySelector('[data-deck-pane-close]');
+    if (closeButton) closeButton.textContent = deckWideQuery.matches ? '收起' : '返回结果';
+  }
+}
+deckWideQuery.addEventListener('change', syncDeckPaneMode);
+
+// 整页态的导航外观：链接区（锚点都在结果区里）藏起，返回键改指结果页
+function enterDeckChrome() {
+  const links = document.querySelector('#sticky-nav-links');
+  if (links) links.hidden = true;
+  const label = document.querySelector('.nav-back-label');
+  if (label) label.textContent = '返回结果';
+  navBackButton?.setAttribute('aria-label', '返回结果');
+}
+function restoreDeckChrome() {
+  const links = document.querySelector('#sticky-nav-links');
+  if (links) links.hidden = resultsView.hidden; // 输入层没有链接区
+  const label = document.querySelector('.nav-back-label');
+  if (label) label.textContent = '返回输入';
+  navBackButton?.setAttribute('aria-label', '返回输入');
+}
+
+// 导航钮是开合开关：开着就收起，收着就展开
 document.addEventListener('click', (event) => {
-  if (event.target.closest('[data-deck-drawer-open]')) {
-    openDeckDrawer();
+  if (event.target.closest('[data-deck-pane-open]')) {
+    if (deckPane && !deckPane.hidden) closeDeckPane();
+    else openDeckPane();
     return;
   }
-  if (event.target.closest('[data-deck-drawer-close]')) {
-    closeDeckDrawer();
-    return;
-  }
-  const tab = event.target.closest('.deck-drawer-tab');
-  if (tab) {
-    const panel = document.querySelector('.deck-drawer-panel');
-    panel?.classList.toggle('is-collapsed');
-    const collapsed = panel?.classList.contains('is-collapsed');
-    document.body.style.overflow = collapsed ? '' : 'hidden';
-    syncDeckDrawerToggle(Boolean(collapsed));
-    return;
+  if (event.target.closest('[data-deck-pane-close]')) {
+    closeDeckPane();
   }
 });
-// Esc 只关最上层：放大层（z-index 1100）压着牌表抽屉（40），都开着时第一个
-// Esc 关放大层、抽屉保持，第二个 Esc 才关抽屉
+// Esc 只关最上层：放大层（真模态）压着一切，先让位给它；窄屏整页才轮到 Esc，
+// 宽屏侧栏在文档流里，Esc 不关它（非模态层没有「最上层」）
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (!zoomModal.hidden) return; // 放大层有自己的监听（zoom 侧），这里让位
-  if (deckDrawer && !deckDrawer.hidden) closeDeckDrawer();
+  if (deckPageActive) closeDeckPane();
 });
 
 // 抽屉面板顶部要贴住吸顶导航下缘（styles.css 的 --nav-h）：导航实际高度随字体
@@ -1543,6 +1599,7 @@ async function analyze() {
   setLoading(true);
   showResultsView();
   results.hidden = true;
+  closeDeckPane({ focus: false }); // 骨架屏旁边不挂着旧牌表
   try {
     const response = await fetch('/api/v1/analyze', {
       method: 'POST',
@@ -1605,7 +1662,7 @@ function showInputView() {
   if (navBackButton) navBackButton.hidden = true;
   document.body.classList.remove('has-sticky-nav');
   hideDeckSummary();
-  closeDeckDrawer();
+  closeDeckPane({ focus: false });
   window.scrollTo(0, 0);
 }
 
@@ -1674,25 +1731,24 @@ function renderDeckScoreNote(payload) {
   try { localStorage.setItem(DECK_HISTORY_KEY, JSON.stringify(Object.fromEntries(kept))); } catch { /* 存储不可写就只在本次会话生效 */ }
 }
 
-// 常驻汇总条：首屏的评分滚出视口后从底部滑入——长页面里随时知道「这是谁的牌、
-// 多强、缺什么」，不用滚回顶部（学 Moxfield 牌表页底部的常驻条）
+// 常驻汇总：长页面里随时知道「这是谁的牌、多强、缺什么」，不用滚回顶部
+// （学 Moxfield 牌表页的常驻条，但并进吸顶导航，屏幕同一时刻只有一条）。
+// 桌面渲染进导航的第二行（#deck-summary-nav），窄屏渲染进底部薄条
+// （#deck-summary-bar）——两份宿主同一份内容，显示哪份由 CSS 断点决定。
 function renderDeckSummary(payload) {
   const name = document.querySelector('#deck-name').textContent;
-  document.querySelector('#deck-summary-name').textContent = name;
 
   const health = payload.health;
   const hasHealth = Boolean(health && health.grade && health.grade !== '—');
-  const score = document.querySelector('#deck-summary-score');
-  score.hidden = !hasHealth;
-  score.textContent = hasHealth ? String(Number(health.score) || 0) : '';
-  score.className = `deck-summary-score${hasHealth ? ` health-badge health-grade-${String(health.grade).toLowerCase()}` : ''}`;
+  const scoreText = hasHealth ? String(Number(health.score) || 0) : '';
+  const scoreClass = `deck-summary-score${hasHealth ? ` health-badge health-grade-${String(health.grade).toLowerCase()}` : ''}`;
 
   const totals = new Map();
   for (const item of payload.deck_cards || []) {
     const key = deckGroupKey(item);
     totals.set(key, (totals.get(key) || 0) + (item.quantity || 1));
   }
-  document.querySelector('#deck-summary-types').innerHTML = DECK_GROUPS
+  const typesHtml = DECK_GROUPS
     .filter(([id]) => id !== 'commander' && totals.has(id))
     .map(([id, label]) => `<li><span>${label}</span><strong>${totals.get(id)}</strong></li>`).join('');
 
@@ -1705,26 +1761,43 @@ function renderDeckSummary(payload) {
     if (Number(metric.gap) > 0) facts.push(`${metric.label} ${metric.actual}/${metric.target}`);
   }
   if (metrics.length && !metrics.some((metric) => Number(metric.gap) > 0)) facts.push('构筑指标已达标');
-  document.querySelector('#deck-summary-facts').innerHTML = facts.map((text) => `<span>${escapeHTML(text)}</span>`).join('');
-  document.querySelector('#deck-summary').hidden = !name || name === '—';
+  const factsHtml = facts.map((text) => `<span>${escapeHTML(text)}</span>`).join('');
+  const empty = !name || name === '—';
+
+  for (const root of document.querySelectorAll('.deck-summary')) {
+    root.hidden = empty;
+    root.querySelector('.deck-summary-name').textContent = name;
+    const score = root.querySelector('.deck-summary-score');
+    score.hidden = !hasHealth;
+    score.textContent = scoreText;
+    score.className = scoreClass;
+    root.querySelector('.deck-summary-types').innerHTML = typesHtml;
+    root.querySelector('.deck-summary-facts').innerHTML = factsHtml;
+  }
 }
 
-// 报头与两张评分卡（首屏的主体）整体滚到吸顶导航之上后，汇总条才出现
+// 报头与两张评分卡（首屏的主体）整体滚到吸顶导航之上后，汇总才出现。阈值用
+// 导航链接行（.sticky-nav-inner）的高度而不是整条导航：汇总行自己也在导航里，
+// 用整条高度会在「刚好滚到边界」时自我反馈抖动
 function syncDeckSummary() {
-  const bar = document.querySelector('#deck-summary');
-  if (!bar || bar.hidden || resultsView.hidden) return;
+  if (resultsView.hidden) return;
   // 限定在结果区里找：加载骨架屏里也有一份 .result-grid（隐藏着，量出来是 0）
-  const navBottom = document.querySelector('.sticky-nav')?.offsetHeight || 0;
+  const navBottom = document.querySelector('.sticky-nav-inner')?.offsetHeight || 0;
   const shown = (document.querySelector('#results .result-grid')?.getBoundingClientRect().bottom ?? 0) < navBottom;
-  bar.classList.toggle('is-shown', shown);
+  for (const root of document.querySelectorAll('.deck-summary')) root.classList.toggle('is-shown', shown);
 }
 
 function hideDeckSummary() {
   document.body.classList.remove('has-summary');
-  document.querySelector('#deck-summary')?.classList.remove('is-shown');
+  for (const root of document.querySelectorAll('.deck-summary')) {
+    root.hidden = true;
+    root.classList.remove('is-shown');
+  }
 }
-document.querySelector('[data-summary-top]')?.addEventListener('click', () => {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+document.querySelectorAll('[data-summary-top]').forEach((button) => {
+  button.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 });
 
 function renderDeckHeader(commanders, payload) {
@@ -1774,6 +1847,9 @@ function render(payload) {
   document.body.classList.add('has-summary');
   beginEditing(payload.deck?.id || '', currentDeckCards);
   results.hidden = false;
+  // 上次把侧栏开着的话宽屏接着开（选择记在本机）；窄屏整页不自动进，
+  // 结果页先让人看评分
+  if (deckPanePref() === 'open' && deckWideQuery.matches) openDeckPane({ focus: false });
   // Fresh analyses start with 关联卡牌与组合 folded: it is the tallest section
   // and its content matters least while the user reads scores first.
   setSectionCollapsed('combo-section', true);
@@ -2331,10 +2407,10 @@ function renderRecommendationView() {
 
 function renderDeckCards(cards) {
   const container = document.querySelector('#deck-card-list');
-  // 完整牌表整个住在右侧抽屉里，页面底部不再保留独立区块。抽屉不随渲染自动
-  // 展开：结果页刚出来先让人看评分，牌表由导航的「牌表编辑」或法力曲线下钻
-  // 按需拉出。空牌组时连抽屉一起收起。
-  if (deckDrawer && !cards.length) closeDeckDrawer();
+  // 完整牌表整个住在牌表侧栏（宽屏右栏/窄屏整页）里，页面底部不再保留独立
+  // 区块。侧栏不随渲染自动展开：结果页刚出来先让人看评分，牌表由导航的
+  // 「牌表编辑」按需打开。空牌组时连侧栏一起收起。
+  if (!cards.length) closeDeckPane({ focus: false });
   let visible = cards;
   if (curveSelectedMv !== null) {
     visible = cards.filter((item) => matchesCurveBucket(item, curveSelectedMv));
@@ -2357,7 +2433,6 @@ function renderDeckCards(cards) {
       else collapsedDeckGroups.add(group.dataset.deckGroup);
     });
   });
-  syncDeckPaneDefault();
 }
 
 function syncDeckViewButtons() {
@@ -2996,8 +3071,6 @@ document.addEventListener('click', (event) => {
   // 重新拼接（页面缓存命中，不会再发请求）
   cardElement.dataset.zhLoaded = '';
   if (activePreviewCard === cardElement) showCardPreview(cardElement);
-  // 抽屉预览栏正显示这张卡时同样重画，符号化后的规则文本跟着换面
-  if (deckPaneCard === cardElement) showDeckPane(cardElement);
 });
 
 const preview = document.querySelector('#card-preview');
@@ -3013,86 +3086,20 @@ const canHover = window.matchMedia('(hover: hover) and (pointer: fine)');
 let activePreviewCard = null;
 let previewImageCache = new Map(); // url -> resolved element (pre-loaded large art)
 let zoomFaceList = []; // 双面卡打开放大层时的面数据（正面优先），单面卡为空
+let zoomReturnFocus = null; // 关闭放大层时焦点归还给这个触发元素
 
-// 牌表抽屉的固定预览栏：抽屉里的卡不再用跟着鼠标飘的浮层，卡图与规则固定
-// 显示在列表左侧，滚动列表时留在原位（学 Moxfield 牌表旁的卡图栏）。只在宽屏
-// 出现，断点与 styles.css 的 .deck-drawer.has-pane 同步——JS 用同一个断点给
-// 抽屉打类，悬停时才知道该走预览栏还是浮动预览。
-const deckPreviewImage = document.querySelector('#deck-preview-image');
-const deckPreviewName = document.querySelector('#deck-preview-name');
-const deckPreviewOracle = document.querySelector('#deck-preview-oracle');
-const deckPreviewHint = document.querySelector('.deck-preview-hint');
-const deckPaneQuery = window.matchMedia('(min-width: 1024px)');
-let deckPaneCard = null; // 预览栏当前显示的卡（带 data-preview-src 的元素）
-
-function syncDeckPaneMode() {
-  if (!deckDrawer) return;
-  const hadPane = deckDrawer.classList.contains('has-pane');
-  deckDrawer.classList.toggle('has-pane', deckPaneQuery.matches);
-  // 窗口跨过断点变宽时预览栏才出现：补上默认那张卡，不留一片「请悬停」
-  if (!hadPane && deckPaneQuery.matches) syncDeckPaneDefault();
-}
-syncDeckPaneMode();
-deckPaneQuery.addEventListener('change', syncDeckPaneMode);
-
-// 抽屉里的卡且预览栏在场 → 预览走左栏；不传 card 时只问「预览栏在不在」
-function usesDeckPane(card) {
-  return Boolean(deckDrawer && deckDrawer.classList.contains('has-pane') && (!card || card.closest('#deck-card-list')));
-}
-
-function syncDeckPaneText(card) {
-  deckPreviewName.textContent = card.dataset.zhName
-    ? `${card.dataset.previewName || ''} · ${card.dataset.zhName}`
-    : (card.dataset.previewName || '');
-  deckPreviewName.hidden = false;
-  const text = card.dataset.cardText || '';
-  deckPreviewOracle.innerHTML = oracleHTML(text);
-  deckPreviewOracle.hidden = !text;
-}
-
-function showDeckPane(card) {
-  deckPaneCard = card;
-  deckPreviewImage.alt = card.dataset.previewName || '';
-  // 当前行的淡底：让键盘用户知道预览栏说的是哪一张
-  deckDrawer.querySelectorAll('.deck-row.is-active').forEach((row) => row.classList.remove('is-active'));
-  if (card.classList.contains('deck-row')) card.classList.add('is-active');
-  const source = card.dataset.previewSrc;
-  deckPreviewHint.hidden = Boolean(source);
-  deckPreviewImage.hidden = !source;
-  if (!source) {
-    deckPreviewName.hidden = true;
-    deckPreviewOracle.hidden = true;
-    return;
+// 真模态：给 #card-zoom 以外的全部顶层元素加 inert——Tab 出不去、读屏看不到
+// 外面的内容；不支持 inert 的旧内核属性无效果，退化为原来的行为
+function setZoomInert(active) {
+  for (const child of document.body.children) {
+    if (child.id === 'card-zoom' || child.tagName === 'SCRIPT') continue;
+    if (active) child.setAttribute('inert', '');
+    else child.removeAttribute('inert');
   }
-  syncDeckPaneText(card);
-  // 同一张卡重复进入不重绘：pointerover 在行内子元素之间会连发
-  if (deckPreviewImage.dataset.src !== source) {
-    deckPreviewImage.dataset.src = source;
-    loadPreviewArt(card, source, (src) => { if (deckPaneCard === card) deckPreviewImage.src = src; });
-  }
-  maybeLoadChinese(card);
 }
 
-function clearDeckPane() {
-  deckPaneCard = null;
-  deckPreviewHint.hidden = false;
-  deckPreviewImage.hidden = true;
-  deckPreviewImage.removeAttribute('src');
-  delete deckPreviewImage.dataset.src;
-  deckPreviewName.hidden = true;
-  deckPreviewOracle.hidden = true;
-}
-
-// 列表重渲染后预览栏的落点：原来那张还在就接着显示，否则回落到列表第一张
-// （主将在最前）——抽屉一拉开栏里就有内容，不是一片空白
-function syncDeckPaneDefault() {
-  if (deckDrawer?.hidden || !usesDeckPane()) return;
-  const rows = document.querySelectorAll('#deck-card-list [data-preview-src]');
-  const previous = deckPaneCard?.dataset.previewName;
-  const next = Array.from(rows).find((row) => row.dataset.previewName === previous) || rows[0] || null;
-  if (next) showDeckPane(next);
-  else clearDeckPane();
-}
+// 牌表侧栏已并入文档流（宽屏右栏/窄屏整页），不再有固定预览栏：悬停统一走
+// 浮动预览（#card-preview），触屏点牌名走放大层。
 
 // 预览图两级加载：先上页面里已有的小图（已在缓存里，立刻有画面），大图加载完
 // 再换。apply 只在「当前仍是这张卡」时才生效，快速扫过一排卡不会被晚到的旧图覆盖。
@@ -3107,16 +3114,9 @@ function loadPreviewArt(card, source, apply) {
   img.src = source;
 }
 
-// 抽屉页签的箭头指向「点下去会发生的事」：展开态指右（收成窄条），收起后指左（拉回）
-function syncDeckDrawerToggle(collapsed) {
-  const tab = document.querySelector('.deck-drawer-tab');
-  if (!tab) return;
-  tab.querySelector('span').textContent = collapsed ? '‹' : '›';
-  tab.setAttribute('aria-expanded', String(!collapsed));
-}
-
 // Open a large card art view (mobile-friendly tap target). The trigger carries the
-// large art URL in data-zoom-src; clicking the backdrop or pressing Escape closes it.
+// large art URL in data-zoom-src; clicking the backdrop, the × or pressing Escape
+// closes it. The layer is a true modal: everything else goes inert while it is open.
 function openCardZoom(trigger) {
   const card = trigger.closest('[data-zoom-src]');
   if (!card) return;
@@ -3152,7 +3152,11 @@ function openCardZoom(trigger) {
     zoomFacesBar.hidden = true;
   }
   zoomModal.hidden = false;
+  zoomReturnFocus = trigger;
+  setZoomInert(true);
   document.body.style.overflow = 'hidden';
+  // 焦点进模态：落在关闭钮（Tab 被 inert 圈在层内）；关闭时归还给触发元素
+  document.querySelector('#card-zoom-close')?.focus();
   // 放大层同样按需补中文：本次打开仍是英文，译文回来后写进 dataset，
   // 下次打开（或悬停）即带中文
   maybeLoadChinese(host);
@@ -3165,8 +3169,11 @@ function closeCardZoom() {
   zoomFaceList = [];
   zoomFacesBar.innerHTML = '';
   zoomFacesBar.hidden = true;
-  // 滚动锁归抽屉管：放大层可以叠在开着的抽屉上，关掉放大层不能顺带解锁页面
-  document.body.style.overflow = deckDrawer && !deckDrawer.hidden ? 'hidden' : '';
+  setZoomInert(false);
+  // 牌表侧栏不再锁页面滚动，滚动锁只有模态自己的一份
+  document.body.style.overflow = '';
+  if (zoomReturnFocus && document.contains(zoomReturnFocus)) zoomReturnFocus.focus();
+  zoomReturnFocus = null;
 }
 // 放大层翻面：图片/名称/异能都切到所选面（打开时默认正反面全文并列，
 // 翻到某一面则聚焦该面的规则文本）
@@ -3287,8 +3294,7 @@ function maybeLoadChinese(card) {
     // 有中文就整段替换英文（异能本体用中文读）；没有中文的卡保持英文原文
     if (block) card.dataset.cardText = block;
     if (zh.chinese_name) card.dataset.zhName = zh.chinese_name;
-    // 译文落在哪块预览上就刷新哪块：抽屉的固定预览栏，或跟随鼠标的浮层
-    if (deckPaneCard === card) { syncDeckPaneText(card); return; }
+    // 译文落在哪块预览上就刷新哪块：当前正跟着鼠标的浮层
     if (activePreviewCard !== card || preview.hidden) return;
     syncFloatingPreviewText(card);
   });
@@ -3308,8 +3314,6 @@ function syncFloatingPreviewText(card) {
 function showCardPreview(trigger) {
   const card = trigger?.closest('[data-preview-src]');
   if (!card) return;
-  // 牌表抽屉里走固定的预览栏：不跟着鼠标飘，也不挡住相邻的行
-  if (usesDeckPane(card)) { showDeckPane(card); return; }
   if (!canHover.matches) return;
   const source = card.dataset.previewSrc;
   if (!source) return;
@@ -3336,79 +3340,6 @@ function positionCardPreview(trigger) {
   preview.style.left = `${left}px`;
   preview.style.top = `${top}px`;
 }
-
-// Curve-bar name-list hover: clicking a mana-curve bar filters the deck list (which
-// now lives in the right drawer), but the curve itself should still answer "which
-// cards have this mana value" on hover. A separate fixed layer shows just the names,
-// keeping the card-art preview (#card-preview) strictly for real card hovers.
-let listPreviewEl = null;
-function ensureListPreview() {
-  if (listPreviewEl) return listPreviewEl;
-  listPreviewEl = document.createElement('div');
-  listPreviewEl.className = 'card-name-list-preview';
-  listPreviewEl.hidden = true;
-  document.body.appendChild(listPreviewEl);
-  return listPreviewEl;
-}
-function hideListPreview() {
-  if (listPreviewEl) listPreviewEl.hidden = true;
-}
-function positionListPreview(anchor) {
-  const el = ensureListPreview();
-  const gap = 10;
-  const a = anchor.getBoundingClientRect();
-  const box = el.getBoundingClientRect();
-  // 牌表抽屉开着时它就贴在曲线右侧：名称列表优先往柱子左边放，免得压在
-  // 抽屉的预览栏上；左边放不下再回到右边
-  const preferLeft = Boolean(deckDrawer && !deckDrawer.hidden);
-  let left = preferLeft ? a.left - box.width - gap : a.right + gap;
-  const overflows = preferLeft ? left < gap : left + box.width > window.innerWidth - gap;
-  if (overflows) left = preferLeft ? a.right + gap : a.left - box.width - gap;
-  left = Math.max(gap, Math.min(left, window.innerWidth - box.width - gap));
-  const top = Math.max(gap, Math.min(a.top, window.innerHeight - box.height - gap));
-  el.style.left = `${left}px`;
-  el.style.top = `${top}px`;
-}
-// Render the names of every deck card with the given mana value, grouped by card.
-// The list stays visible while the pointer is over the curve bar, and dismisses when
-// the pointer leaves the bar (or the bar is clicked, which filters the deck list).
-function showMvNameList(mv, anchor) {
-  const el = ensureListPreview();
-  const source = editorCards.length ? editorCards : currentDeckCards;
-  const counts = new Map();
-  for (const item of source) {
-    // 与曲线同一口径（见 curveBucketOf），悬停柱子时列出的就是这一档曲线里的牌
-    if (!matchesCurveBucket(item, Number(mv))) continue;
-    const name = String(item.card?.name || '');
-    if (!name) continue;
-    counts.set(name, (counts.get(name) || 0) + (item.quantity || 1));
-  }
-  if (!counts.size) {
-    hideListPreview();
-    return;
-  }
-  el.innerHTML = `<strong>法术力值 ${mv}</strong><ul>${[...counts.entries()].map(([name, n]) => `<li>${escapeHTML(name)}${n > 1 ? ` ×${n}` : ''}</li>`).join('')}</ul>`;
-  el.hidden = false;
-  positionListPreview(anchor);
-}
-// Curve-bar pointer tracking (over/out) toggles the name-list hover. Clicking the
-// bar still filters the deck list in the drawer; hovering just previews the names.
-document.addEventListener('pointerover', (event) => {
-  const row = event.target.closest('.manabase-curve-row');
-  if (!row || row.contains(event.relatedTarget)) return;
-  const mv = row.dataset.manaValue;
-  if (mv === undefined || mv === '') return;
-  showMvNameList(mv, row);
-});
-document.addEventListener('pointerout', (event) => {
-  const row = event.target.closest('.manabase-curve-row');
-  if (!row || row.contains(event.relatedTarget)) return;
-  // A pinned (clicked) bar keeps its name-list hover until another bar is picked
-  // or the filter is cleared; only unpinned hover dismisses on pointer-out.
-  // 牌表抽屉开着时不再钉住：筛选结果已经在抽屉里，这份列表留着只会压在抽屉上
-  if (row.classList.contains('is-selected') && !(deckDrawer && !deckDrawer.hidden)) return;
-  hideListPreview();
-});
 
 function hideCardPreview() {
   activePreviewCard = null;
@@ -3728,7 +3659,7 @@ function showStickyNav() {
 
     // Smooth scroll on nav click
     navLinks.forEach((link) => {
-      // 牌表编辑是按钮（无 href），不做平滑滚动，交给 data-deck-drawer-open 的委托处理器
+      // 牌表编辑是按钮（无 href），不做平滑滚动，交给 data-deck-pane-open 的委托处理器
       if (link.tagName !== 'A' || !link.getAttribute('href')) return;
       link.addEventListener('click', (e) => {
         e.preventDefault();
@@ -3746,13 +3677,13 @@ function showStickyNav() {
 }
 
 // ---------------------------------------------------------------------------
-// Version footer + update banner
+// Version footer + update chip (in the sticky nav)
 //
 // GET /api/v1/version answers with the running build tag and, best-effort, the
 // newest GitHub release. Release tags are commit timestamps ("v20260922-1030")
 // so a plain string compare decides "newer". Everything is silent on failure:
 // an old server without the endpoint, a dead network, or a "dev" build simply
-// shows no banner at all.
+// shows no chip at all.
 // ---------------------------------------------------------------------------
 
 const UPDATE_DISMISS_KEY = 'update-dismissed-version';
@@ -3774,53 +3705,35 @@ function summarizeReleaseNotes(notes) {
 }
 
 function showUpdateBanner(latest, current) {
-  if (document.querySelector('#update-banner')) return;
-  const banner = document.createElement('div');
-  banner.id = 'update-banner';
-  banner.className = 'update-banner';
-  banner.setAttribute('role', 'status');
-  const label = document.createElement('span');
-  label.textContent = `发现新版本 ${latest.version}`;
-  // 窄屏（<560px）下隐藏当前版本号，避免横幅挤成竖排（styles.css 媒体查询）
-  const currentTag = document.createElement('span');
-  currentTag.className = 'update-current';
-  currentTag.textContent = `（当前 ${current}）`;
-  // 发布说明摘要：让用户知道"这次更新改了什么"——评分算法类调整直接
-  // 关系到用户分数为何变化（churn 治理，学 CommanderSalt 的季度日志）
-  // GitHub generate_release_notes 的 "Full Changelog" 对比行是噪音，过滤掉
-  const notesSummary = summarizeReleaseNotes(latest.notes);
-  if (notesSummary) {
-    const notesLine = document.createElement('span');
-    notesLine.className = 'update-notes';
-    notesLine.textContent = notesSummary;
-    var bannerLines = document.createElement('div');
-    bannerLines.className = 'update-banner-main';
-    bannerLines.append(label, currentTag, notesLine);
-    banner.appendChild(bannerLines);
-  }
+  // 新版本提示是导航里的一枚小签：点击去发布页，× 忽略并记忆。此前是底部
+  // 横幅——又一层「浮着的框」，还和常驻汇总条挤在一起。
+  if (document.querySelector('#update-chip')) return;
+  const navInner = document.querySelector('.sticky-nav-inner');
+  if (!navInner) return;
+  const chip = document.createElement('div');
+  chip.id = 'update-chip';
+  chip.className = 'update-chip';
+  chip.setAttribute('role', 'status');
   const link = document.createElement('a');
+  link.className = 'update-chip-link';
   link.href = latest.release_url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.textContent = '前往下载';
-  if (latest.notes) label.title = latest.notes;
+  link.textContent = `新版本 ${latest.version}`;
+  // 发布说明摘要进 title（悬停可读）：让用户知道"这次更新改了什么"——评分
+  // 算法类调整直接关系到用户分数为何变化（churn 治理，学 CommanderSalt）
+  if (latest.notes) link.title = `${latest.notes}（当前 ${current}）`;
   const dismiss = document.createElement('button');
   dismiss.type = 'button';
-  dismiss.className = 'update-banner-dismiss';
+  dismiss.className = 'update-chip-dismiss';
   dismiss.setAttribute('aria-label', '忽略此版本更新');
   dismiss.textContent = '×';
   dismiss.addEventListener('click', () => {
     try { localStorage.setItem(UPDATE_DISMISS_KEY, latest.version); } catch { /* 私隐模式等场景下不可用，忽略 */ }
-    banner.remove();
+    chip.remove();
   });
-  if (!banner.querySelector('.update-banner-main')) {
-    const line = document.createElement('div');
-    line.className = 'update-banner-main';
-    line.append(label, currentTag);
-    banner.appendChild(line);
-  }
-  banner.append(link, dismiss);
-  document.body.appendChild(banner);
+  chip.append(link, dismiss);
+  navInner.insertBefore(chip, document.querySelector('#theme-toggle'));
 }
 
 async function initVersionInfo() {

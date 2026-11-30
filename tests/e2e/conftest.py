@@ -114,17 +114,17 @@ def page(stubbed_server):
         context.grant_permissions(["clipboard-read", "clipboard-write"])
         opened = context.new_page()
         opened.set_default_timeout(15_000)
-        # 记录谁改了 #deck-drawer 的 hidden（排障用；读取 window.__drawer_mutations）
+        # 记录谁改了 #deck-pane 的 hidden（排障用；读取 window.__drawer_mutations）
         opened.add_init_script(
             """
             window.__drawer_mutations = [];
             const report = () => {
-              const el = document.querySelector('#deck-drawer');
+              const el = document.querySelector('#deck-pane');
               if (el) window.__drawer_mutations.push({hidden: el.hidden, t: Math.round(performance.now()), stack: (new Error().stack || '').split('\\n').slice(1, 4).join(' <- ')});
             };
             document.addEventListener('DOMContentLoaded', () => {
               report();
-              new MutationObserver(report).observe(document.querySelector('#deck-drawer'), {attributes: true, attributeFilter: ['hidden']});
+              new MutationObserver(report).observe(document.querySelector('#deck-pane'), {attributes: true, attributeFilter: ['hidden']});
             });
             """
         )
@@ -159,7 +159,7 @@ def pytest_runtest_makereport(item, call):
             try:
                 mutations = page.evaluate("window.__drawer_mutations || []")
                 if mutations:
-                    print(f"\n[e2e-debug] {item.name} #deck-drawer hidden 突变记录:")
+                    print(f"\n[e2e-debug] {item.name} #deck-pane hidden 突变记录:")
                     for entry in mutations:
                         print(f"  t={entry['t']}ms hidden={entry['hidden']} <- {entry['stack'][:160]}")
             except Exception:

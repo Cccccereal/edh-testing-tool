@@ -25,8 +25,8 @@ def test_gap_recommendation_journey(page, stubbed_server):
     assert gap_recs, "stub 牌组应有缺口词条推荐"
     assert len(recommendations) >= 2, "stub EDHREC 页应至少留下两个类别分组"
 
-    # 分析完成后牌表抽屉保持收起，推荐区不被遮挡
-    expect(page.locator("#deck-drawer")).to_be_hidden()
+    # 分析完成后牌表侧栏保持收起，推荐区不被遮挡
+    expect(page.locator("#deck-pane")).to_be_hidden()
 
     section = page.locator("#recommendation-section")
     expect(section).to_be_visible()
@@ -104,13 +104,13 @@ def test_gap_recommendation_journey(page, stubbed_server):
     assert added_name, "推荐卡应携带可加入的卡名"
     add_button.click()
     expect(add_button).to_have_text("已加入牌表 ✓")
-    # 抽屉这会儿是收起的，「牌表有本地改动」的提示也在抽屉里——脏状态先按属性断：
+    # 侧栏这会儿是收起的，「牌表有本地改动」的提示也在侧栏里——脏状态先按属性断：
     # 提示的 hidden 摘掉、撤销可用
     expect(page.locator("#editor-dirty-note")).not_to_have_attribute("hidden", "")
     expect(page.locator("#editor-undo")).to_be_enabled()
 
-    # 打开牌表抽屉：提示露出来，卡也真的在编辑器里
-    page.click("[data-deck-drawer-open]")
+    # 打开牌表侧栏：提示露出来，卡也真的在编辑器里
+    page.click("[data-deck-pane-open]")
     expect(page.locator("#editor-dirty-note")).to_be_visible()
     drawer_list = page.locator("#deck-card-list")
     expect(drawer_list).to_contain_text(added_name)

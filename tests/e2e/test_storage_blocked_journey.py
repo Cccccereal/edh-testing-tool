@@ -35,7 +35,8 @@ def test_analyze_survives_blocked_storage(page, stubbed_server):
     wait_for_results(page)
     assert payload["deck"]["card_count"] > 0
 
-    # 分析后的关键交互同样不依赖存储：牌表抽屉能打开
-    page.click("[data-deck-drawer-open]")
-    expect(page.locator(".deck-drawer-panel")).to_be_visible()
+    # 分析后的关键交互同样不依赖存储：牌表侧栏能打开（开合选择写不进存储，
+    # 只在本次会话生效）
+    page.click("[data-deck-pane-open]")
+    expect(page.locator("#deck-pane")).to_be_visible()
     expect(page.locator("#deck-card-list .deck-row").first).to_be_visible()
