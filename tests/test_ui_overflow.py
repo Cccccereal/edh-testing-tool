@@ -39,7 +39,9 @@ DECKLIST = (
 # 系统「字体大小：超大」。新增布局时若在此处失败，优先怀疑固定宽度/nowrap。
 COMBOS = [(360, 1.0), (360, 1.3), (320, 1.0), (320, 1.3)]
 
-# 视口边界外没有非滚动容器内的元素（导航条等 overflow-x:auto 容器内部是设计上的横滚，排除）。
+# 视口边界外没有非滚动/非裁剪容器内的元素（导航条等 overflow-x:auto 容器内部是
+# 设计上的横滚，排除；着陆页手牌的 overflow-x:clip 是设计上的刻意出血——元素
+# 被裁掉，同样不可能把页面撑出横向滚动，一并排除）。
 SCAN_JS = """() => {
     const doc = document.scrollingElement;
     const offenders = [];
@@ -47,13 +49,13 @@ SCAN_JS = """() => {
         const r = el.getBoundingClientRect();
         if (r.width <= 0) continue;
         if (r.right <= window.innerWidth + 1 && r.left >= -1) continue;
-        let p = el.parentElement, scrollable = false;
+        let p = el.parentElement, contained = false;
         while (p && p !== document.body) {
             const cs = getComputedStyle(p);
-            if (/(auto|scroll)/.test(cs.overflowX)) { scrollable = true; break; }
+            if (/(auto|scroll|clip)/.test(cs.overflowX)) { contained = true; break; }
             p = p.parentElement;
         }
-        if (scrollable) continue;
+        if (contained) continue;
         offenders.push(`<${el.tagName} class="${el.className}"> [${(el.textContent || '').trim().slice(0, 30)}] ` +
             `left=${Math.round(r.left)} right=${Math.round(r.right)}`);
     }

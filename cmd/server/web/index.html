@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark">
   <title>Commander Power Check</title>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=16">
+  <link rel="stylesheet" href="/styles.css?v=41">
 
 </head>
 <body>
@@ -23,6 +23,7 @@
         <button type="button" class="sticky-nav-link" data-deck-pane-open aria-controls="deck-pane" aria-expanded="false">牌表编辑</button>
       </div>
       <button id="nav-back" class="nav-back" type="button" hidden aria-label="返回输入">← <span class="nav-back-label">返回输入</span></button>
+      <button id="retry-button" class="nav-back" type="button" hidden>重新分析</button>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换主题">暗色</button>
     </div>
     <div id="deck-summary-nav" class="deck-summary" hidden>
@@ -41,13 +42,11 @@
   <main class="shell">
     <div id="input-view">
     <header class="hero">
-      <p class="eyebrow">COMMANDER DECK ANALYZER</p>
       <h1>多维度分析，<br><span>一次性掌握</span></h1>
     </header>
 
     <section class="search-panel" aria-labelledby="search-title">
       <div class="panel-heading">
-        <span class="step" aria-hidden="true"></span>
         <div>
           <h2 id="search-title">输入牌组链接</h2>
         </div>
@@ -86,6 +85,17 @@
         </details>
       </div>
     </section>
+
+    <!-- 手牌展开：五张卡扇形微倾、边缘叠压，像摊开的一副牌；悬停那张摆正抬起。
+         按原生一半尺寸显示（488px 源图 → ~190px，缩小无损清晰）。图源为
+         Scryfall 官方 CDN 的固定路径，经 /img 代理落盘缓存 -->
+    <div class="landing-hand scroll-shadow--x">
+        <button type="button" class="landing-card" style="--tilt:-8deg; --lift:10px" data-zoom-src="/img/normal/front/4/6/4645eebf-c9fc-4ee7-b646-61dc1205b4b0.jpg?179311" data-preview-name="Swords to Plowshares" aria-label="查看 Swords to Plowshares 大图"><img src="/img/normal/front/4/6/4645eebf-c9fc-4ee7-b646-61dc1205b4b0.jpg?179311" alt="Swords to Plowshares" loading="lazy"></button>
+        <button type="button" class="landing-card" style="--tilt:-4deg; --lift:2px" data-zoom-src="/img/normal/front/d/f/dfb7c4b9-f2f4-4d4e-baf2-86551c8150fe.jpg?178391" data-preview-name="Cyclonic Rift" aria-label="查看 Cyclonic Rift 大图"><img src="/img/normal/front/d/f/dfb7c4b9-f2f4-4d4e-baf2-86551c8150fe.jpg?178391" alt="Cyclonic Rift" loading="lazy"></button>
+        <button type="button" class="landing-card" style="--tilt:0deg; --lift:0px" data-zoom-src="/img/normal/front/a/2/a24b4cb6-cebb-428b-8654-74347a6a8d63.jpg?178391" data-preview-name="Demonic Tutor" aria-label="查看 Demonic Tutor 大图"><img src="/img/normal/front/a/2/a24b4cb6-cebb-428b-8654-74347a6a8d63.jpg?178391" alt="Demonic Tutor" loading="lazy"></button>
+        <button type="button" class="landing-card" style="--tilt:4deg; --lift:2px" data-zoom-src="/img/normal/front/7/1/71067239-d46f-4201-a91c-6aa4c41fa8b1.jpg?178390" data-preview-name="Vandalblast" aria-label="查看 Vandalblast 大图"><img src="/img/normal/front/7/1/71067239-d46f-4201-a91c-6aa4c41fa8b1.jpg?178390" alt="Vandalblast" loading="lazy"></button>
+        <button type="button" class="landing-card" style="--tilt:8deg; --lift:10px" data-zoom-src="/img/normal/front/a/7/a78f5d3f-74d6-4ec1-89c4-e24639d3f4ba.jpg?179328" data-preview-name="Cultivate" aria-label="查看 Cultivate 大图"><img src="/img/normal/front/a/7/a78f5d3f-74d6-4ec1-89c4-e24639d3f4ba.jpg?179328" alt="Cultivate" loading="lazy"></button>
+      </div>
     </div>
 
     <div id="builder-view" hidden>
@@ -146,7 +156,7 @@
         <aside id="builder-sidebar" class="builder-sidebar"></aside>
       </div>
       <div id="builder-complete" class="builder-complete" hidden>
-        <div class="builder-complete-head"><p class="eyebrow">DECK COMPLETE</p><h3>牌组已组满 100 张</h3></div>
+        <div class="builder-complete-head"><h3>牌组已组满 100 张</h3></div>
         <div class="builder-complete-actions">
           <button id="builder-export" class="ghost-button" type="button">导出牌表</button>
           <button id="builder-analyze" class="primary-button" type="button">送去完整分析</button>
@@ -165,7 +175,6 @@
     <section id="skeleton" class="results" hidden aria-hidden="true">
       <div class="deck-strip">
         <div class="deck-strip-body">
-          <p class="eyebrow">ANALYSIS COMPLETE</p>
           <div class="skeleton skeleton-heading"></div>
           <div class="skeleton skeleton-text" style="width: 40%;"></div>
         </div>
@@ -193,10 +202,6 @@
     <section id="results" class="results" hidden aria-live="polite">
       <div class="deck-strip">
         <div class="deck-strip-body">
-          <div class="deck-strip-top">
-            <p class="eyebrow">ANALYSIS COMPLETE</p>
-            <button id="retry-button" class="ghost-button" type="button">重新分析</button>
-          </div>
           <div class="deck-heading-row">
             <h2 id="deck-name">—</h2>
             <span id="deck-health-badge" class="deck-health-badge" hidden></span>
@@ -225,20 +230,20 @@
         </article>
       </div>
       <section id="manabase-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="manabase-section" aria-expanded="true" role="button" tabindex="0"><div><p class="eyebrow">MANABASE</p><h2>法术力基础</h2></div><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="manabase-section" aria-expanded="true" role="button" tabindex="0"><h2>法术力基础</h2><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="manabase-content" class="manabase-content"></div>
       </section>
       <section id="construction-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="construction-section" aria-expanded="true" role="button" tabindex="0"><div><p class="eyebrow">DECK CONSTRUCTION</p><h2>构筑概览</h2></div><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="construction-section" aria-expanded="true" role="button" tabindex="0"><h2>构筑概览</h2><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="construction-metrics" class="construction-grid"></div>
       </section>
       <section id="impact-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="impact-section" aria-expanded="true" role="button" tabindex="0"><div><p class="eyebrow">CARD IMPACT</p><h2>单卡权值</h2></div><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="impact-section" aria-expanded="true" role="button" tabindex="0"><h2>单卡权值</h2><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="impact-chart" class="impact-chart"></div>
         <p class="impact-hint">横轴法术力值，纵轴单份权值，虚线为均值；最超值的牌在左上</p>
       </section>
       <section id="combo-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="combo-section" aria-expanded="true" role="button" tabindex="0"><div><p class="eyebrow">RELATED CARDS</p><h2>关联卡牌与组合</h2></div><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="combo-section" aria-expanded="true" role="button" tabindex="0"><h2>关联卡牌与组合</h2><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="combo-list" class="combo-list"></div>
         <div id="combo-suggestion-block" hidden>
           <div class="combo-suggestion-heading"><h3>差一张就成组合</h3></div>
@@ -246,16 +251,16 @@
         </div>
       </section>
       <section id="recommendation-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="recommendation-section" aria-expanded="true" role="button" tabindex="0"><div><p class="eyebrow">CONSTRUCTION RECOMMENDATIONS</p><h2>构筑推荐</h2><p id="recommendation-keywords" class="section-note"></p></div><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="recommendation-section" aria-expanded="true" role="button" tabindex="0"><h2>构筑推荐</h2><p id="recommendation-keywords" class="section-note"></p><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="recommendation-tabs" class="recommendation-tabs" hidden role="tablist" aria-label="推荐视图"></div>
         <div id="recommendation-list" class="recommendation-grid"></div>
       </section>
-      <p class="disclaimer">两站模型不同，各自解读、不做平均；卡牌数据来自 Scryfall，组合数据来自 Commander Spellbook</p>
     </section>
-    <aside id="deck-pane" class="deck-pane" hidden role="region" aria-labelledby="deck-pane-title">
+    <aside id="deck-pane" class="deck-pane scroll-shadow" hidden role="region" aria-labelledby="deck-pane-title">
       <div class="deck-pane-head">
-        <div><p class="eyebrow">DECK EDITOR</p><h2 id="deck-pane-title" tabindex="-1">牌表</h2></div>
+        <h2 id="deck-pane-title" tabindex="-1">牌表</h2>
         <div class="deck-pane-actions">
+          <span id="deck-pane-count" class="deck-pane-count" hidden></span>
           <div class="deck-view-toggle" role="group" aria-label="牌表视图">
             <button type="button" class="deck-view-button is-active" data-deck-view="list" aria-pressed="true">文字</button>
             <button type="button" class="deck-view-button" data-deck-view="grid" aria-pressed="false">图像</button>
@@ -272,16 +277,16 @@
           <button id="editor-add-submit" class="ghost-button" type="button">添加</button>
         </div>
         <div class="editor-actions">
-          <button id="editor-undo" class="ghost-button" type="button" disabled>撤销</button>
-          <button id="editor-redo" class="ghost-button" type="button" disabled>重做</button>
-          <button id="editor-save-version" class="ghost-button" type="button">保存版本</button>
+          <button id="editor-undo" class="ghost-button ghost-button--quiet" type="button" disabled>撤销</button>
+          <button id="editor-redo" class="ghost-button ghost-button--quiet" type="button" disabled>重做</button>
+          <button id="editor-save-version" class="ghost-button" type="button" title="把当前牌表拍个本地快照，刷新后仍在，可从「版本」面板载回">存个快照</button>
           <button id="editor-export" class="ghost-button" type="button">导出牌表</button>
-          <button id="editor-versions-toggle" class="ghost-button" type="button">版本</button>
+          <button id="editor-versions-toggle" class="ghost-button ghost-button--quiet" type="button">版本</button>
         </div>
       </div>
       <p id="editor-dirty-note" class="editor-dirty-note" hidden>牌表有本地改动尚未重新分析；指标与评分仍基于上次结果</p>
       <div id="editor-versions-panel" class="editor-versions-panel" hidden>
-        <div class="editor-versions-heading"><strong>已保存版本</strong><button id="editor-versions-close" class="ghost-button" type="button">关闭</button></div>
+        <div class="editor-versions-heading"><strong>快照</strong><button id="editor-versions-close" class="ghost-button" type="button">关闭</button></div>
         <div id="editor-versions-list" class="editor-versions-list"></div>
       </div>
       <div class="deck-pane-body">
@@ -296,6 +301,7 @@
         <p class="editor-compare-note">对当前牌表完整跑一遍分析（约 10–60 秒），对比评分与构筑指标的变化</p>
         <div id="editor-compare-result" class="editor-compare-result" hidden></div>
       </div>
+      <p id="deck-idea-line" class="deck-idea-line" hidden></p>
     </aside>
     </div>
   </main>
@@ -322,11 +328,13 @@
       <div class="card-faces" id="card-zoom-faces" hidden></div>
       <span id="card-zoom-name"></span>
       <span id="card-zoom-oracle" hidden></span>
+      <p class="card-zoom-hint"><span class="kbd">Esc</span> 关闭</p>
     </section>
   </div>
   <p id="app-version" class="app-version" hidden></p>
+  <div id="toast-region" aria-live="polite" aria-label="通知"></div>
   <script src="/config.js?v=4"></script>
-  <script src="/app.js?v=13" defer></script>
+  <script src="/app.js?v=20" defer></script>
   <script>document.querySelector('#editor-versions-close').addEventListener('click', () => { document.querySelector('#editor-versions-panel').hidden = true; });</script>
 </body>
 </html>

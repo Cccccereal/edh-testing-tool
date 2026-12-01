@@ -467,7 +467,8 @@ function renderCommanderSuggestions(suggestions) {
     return;
   }
   builderCommanderSuggestions.innerHTML = suggestions.map((suggestion) =>
-    `<li role="option" data-suggestion="${escapeHTML(suggestion.name ?? suggestion)}">${escapeHTML(suggestionLabel(suggestion))}</li>`).join('');
+    `<li role="option" data-suggestion="${escapeHTML(suggestion.name ?? suggestion)}">${escapeHTML(suggestionLabel(suggestion))}</li>`).join('') +
+    '<li class="suggestions-hint" aria-hidden="true"><span class="kbd">↑↓</span> 选中<span class="kbd">↵</span> 采纳</li>';
   builderCommanderSuggestions.hidden = false;
 }
 
@@ -573,7 +574,8 @@ function renderEditorSuggestions(suggestions) {
     return;
   }
   editorAddSuggestions.innerHTML = suggestions.map((suggestion) =>
-    `<li role="option" data-suggestion="${escapeHTML(suggestion.name ?? suggestion)}">${escapeHTML(suggestionLabel(suggestion))}</li>`).join('');
+    `<li role="option" data-suggestion="${escapeHTML(suggestion.name ?? suggestion)}">${escapeHTML(suggestionLabel(suggestion))}</li>`).join('') +
+    '<li class="editor-add-hint" aria-hidden="true"><span class="kbd">↑↓</span> 选中<span class="kbd">↵</span> 添加</li>';
   editorAddSuggestions.hidden = false;
 }
 
@@ -997,9 +999,18 @@ function proxiedImage(url) {
   return '/img/' + url.slice('https://cards.scryfall.io/'.length);
 }
 
+// Scryfall 的 small(146px) 在 2x 屏上一放大就糊：缩略图一律优先 normal(488px)；
+// 只有 small 时按路径段换算出 normal（/small/ → /normal/，每个印张两档都有）
+function normalSizedImage(url) {
+  if (typeof url !== 'string') return url;
+  if (url.includes('/normal/')) return url;
+  if (url.includes('/small/')) return url.replace('/small/', '/normal/');
+  return url;
+}
 function cardImage(card) {
   const cardObj = card || {};
-  return proxiedImage(cardObj.image_small || cardObj.image_normal || (cardObj.faces || []).find((face) => face.image_small || face.image_normal)?.image_small || (cardObj.faces || []).find((face) => face.image_small || face.image_normal)?.image_normal || '');
+  const face = (cardObj.faces || []).find((f) => f.image_normal || f.image_small);
+  return proxiedImage(normalSizedImage(cardObj.image_normal || cardObj.image_small || face?.image_normal || face?.image_small) || '');
 }
 
 // Prefer the larger face image for hover previews; falls back to the small grid
@@ -1646,6 +1657,7 @@ function showResultsView() {
   builderView.hidden = true;
   resultsView.hidden = false;
   if (navBackButton) navBackButton.hidden = false;
+  if (retryButton) retryButton.hidden = false;
   window.scrollTo(0, 0);
 }
 
@@ -1660,8 +1672,10 @@ function showInputView() {
   const links = document.querySelector('#sticky-nav-links');
   if (links) links.hidden = true;
   if (navBackButton) navBackButton.hidden = true;
+  if (retryButton) retryButton.hidden = true;
   document.body.classList.remove('has-sticky-nav');
   hideDeckSummary();
+  resetDeckAccent(); // 回输入页：没有牌组就没有色组，强调色退回墨纸反转
   closeDeckPane({ focus: false });
   window.scrollTo(0, 0);
 }
@@ -1669,6 +1683,8 @@ function showInputView() {
 // --- 结果页报头 + 常驻汇总条 -----------------------------------------------------
 // 报头右侧的主将原画是从整张卡图上裁出的画框（裁法见 styles.css 的 .deck-cover）。
 // 整块是「看大图」按钮，悬停走浮动预览——顺手就能读主将的规则
+// 主将原画作为报头的背景图层（学 Moxfield 的牌组横幅）：铺满整条报头，
+// 渐变压暗给标题让对比度；不再是右侧的裁切方框。多主将各占一半宽
 function renderDeckCovers(commanders) {
   const host = document.querySelector('#deck-covers');
   if (!host) return;
@@ -1676,10 +1692,26 @@ function renderDeckCovers(commanders) {
   host.innerHTML = commanders.map((item) => {
     const card = item.card || {};
     const image = proxiedImage(card.image_normal || card.image_small || '');
-    const shape = `class="deck-cover${commanders.length > 1 ? ' is-cover' : ''}"`;
-    if (!image) return `<div ${shape} aria-hidden="true"></div>`;
-    return `<button type="button" ${shape} data-zoom-src="${escapeHTML(image)}" data-preview-src="${escapeHTML(image)}" data-preview-name="${escapeHTML(card.name || '')}" data-card-text="${escapeHTML(previewTextFor(card))}" aria-label="查看主将 ${escapeHTML(card.name || '')} 的大图"><img src="${escapeHTML(image)}" alt=""></button>`;
+    if (!image) return `<div class="deck-cover-art" aria-hidden="true"></div>`;
+    // 横幅是首屏主角，不 lazy：lazy 会与结果区的 content-visibility:auto 相互干扰，
+    // 浏览器可能一直不触发加载（实测 20s 都不加载）
+    return `<div class="deck-cover-art"><img src="${escapeHTML(image)}" alt=""></div>`;
   }).join('');
+}
+
+// 「还需要一些主意」线：EDHREC 上每个主将都有多种典型构筑形态（Auras、
+// Voltron、Tokens…）。关键词来自本次分析的 recommendation_keywords，
+// 链接指向该主将的 EDHREC 页面——那里是这副牌「多种形态」的完整目录
+let deckIdeas = { keywords: [], commander: '' };
+
+function renderDeckIdeaLine() {
+  const line = document.querySelector('#deck-idea-line');
+  if (!line) return;
+  const keywords = deckIdeas.keywords.slice(0, 5);
+  const slug = deckIdeas.commander.toLowerCase().replace(/[’'‘]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!keywords.length || !slug) { line.hidden = true; return; }
+  line.hidden = false;
+  line.innerHTML = `还需要一些主意？<a href="https://edhrec.com/commanders/${escapeHTML(slug)}" target="_blank" rel="noopener noreferrer">去 EDHREC 找找</a>：${keywords.map((kw) => `<span>${escapeHTML(kw)}</span>`).join(' · ')}`;
 }
 
 // 色组：主将的 color_identity 去重后按 WUBRG 排
@@ -1691,6 +1723,63 @@ function deckColorIdentity(commanders) {
     }
   }
   return [...MANA_COLORS, 'C'].filter((color) => present.has(color));
+}
+
+// --- Toast（学 HeroUI：栈式通知、语义变体、悬停暂缓消失） ----------------------
+// 用途：导出/快照这类「按钮文字一闪而过」的操作反馈，给它一个不随滚动丢失的出口
+const toastRegion = document.querySelector('#toast-region');
+
+function showToast(message, variant = 'success') {
+  if (!toastRegion) return;
+  const el = document.createElement('div');
+  el.className = `toast toast--${variant}`;
+  el.setAttribute('role', 'status');
+  const dot = document.createElement('span');
+  dot.className = 'toast__dot';
+  dot.setAttribute('aria-hidden', 'true');
+  const text = document.createElement('span');
+  text.className = 'toast__text';
+  text.textContent = message;
+  el.append(dot, text);
+  toastRegion.append(el);
+  while (toastRegion.children.length > 3) toastRegion.firstElementChild.remove();
+  requestAnimationFrame(() => el.classList.add('is-shown'));
+  const dismiss = () => {
+    el.classList.remove('is-shown');
+    setTimeout(() => el.remove(), 400);
+  };
+  let timer = setTimeout(dismiss, variant === 'danger' ? 4200 : 2600);
+  // 指针悬在通知上时暂缓消失（移开后缩短时限，避免永久驻留）
+  el.addEventListener('mouseenter', () => clearTimeout(timer));
+  el.addEventListener('mouseleave', () => { timer = setTimeout(dismiss, 1500); });
+}
+
+// --- 牌组色系统 ---------------------------------------------------------------
+// 界面 chrome 禁彩：唯一的强调色来自当前牌组的色组。WUBRG 按官方顺序取首个
+// 有色的色（无色主将用中性灰），深浅主题各注入一对（--accent-d/--accent-l，
+// CSS 按主题取用），--accent-ink 保证强调色上的文字对比度。分析前没有色组，
+// 强调色回落墨纸反转（黑按钮/白按钮），组牌器页保持这副面孔。
+const ACCENT_PALETTE = {
+  W: { dark: '#c9a227', light: '#8a6d1f', ink: '#14150f', inkLight: '#ffffff' },
+  U: { dark: '#4d8fd1', light: '#2b62a3', ink: '#10120d', inkLight: '#ffffff' },
+  B: { dark: '#a08cc8', light: '#6b5aa8', ink: '#14150f', inkLight: '#ffffff' },
+  R: { dark: '#d95f43', light: '#b3402a', ink: '#ffffff', inkLight: '#ffffff' },
+  G: { dark: '#79b066', light: '#4d7a3a', ink: '#14150f', inkLight: '#ffffff' },
+  C: { dark: '#8a8f85', light: '#5b6058', ink: '#14150f', inkLight: '#ffffff' }
+};
+
+function applyDeckAccent(colors) {
+  const root = document.documentElement;
+  const pick = ACCENT_PALETTE[(colors && colors[0]) || 'C'] || ACCENT_PALETTE.C;
+  root.style.setProperty('--accent-d', pick.dark);
+  root.style.setProperty('--accent-ink-d', pick.ink);
+  root.style.setProperty('--accent-l', pick.light);
+  root.style.setProperty('--accent-ink-l', pick.inkLight);
+}
+
+function resetDeckAccent() {
+  const root = document.documentElement;
+  ['--accent-d', '--accent-ink-d', '--accent-l', '--accent-ink-l'].forEach((name) => root.style.removeProperty(name));
 }
 
 // 「较上次」：同一副牌（牌表文本一字未改）健康分变了，多半是评分口径更新——
@@ -1803,6 +1892,7 @@ document.querySelectorAll('[data-summary-top]').forEach((button) => {
 function renderDeckHeader(commanders, payload) {
   renderDeckCovers(commanders);
   const colors = deckColorIdentity(commanders);
+  applyDeckAccent(colors);
   const colorHost = document.querySelector('#deck-colors');
   colorHost.hidden = !colors.length;
   colorHost.innerHTML = colors.map((color) => manaSymbolMarkup(color)).join('');
@@ -1844,6 +1934,8 @@ function render(payload) {
   currentDeckText = payload.canonical_decklist || buildDeckText(currentDeckCards);
   renderHealth(payload.health);
   renderDeckHeader((payload.deck_cards || []).filter((item) => item.commander), payload);
+  deckIdeas = { keywords: payload.recommendation_keywords || [], commander: (payload.deck.commanders || [])[0] || '' };
+  renderDeckIdeaLine();
   document.body.classList.add('has-summary');
   beginEditing(payload.deck?.id || '', currentDeckCards);
   results.hidden = false;
@@ -1857,9 +1949,6 @@ function render(payload) {
   
   // Show sticky navigation
   showStickyNav();
-  
-  // Initialize scroll-triggered animations after content is rendered
-  setTimeout(() => initScrollAnimations(), 100);
 }
 
 // Deck-health score badge. The badge renders next to the deck name with the
@@ -2433,6 +2522,13 @@ function renderDeckCards(cards) {
       else collapsedDeckGroups.add(group.dataset.deckGroup);
     });
   });
+  // 侧栏题头的实时张数：加减/载入快照都会走到这里
+  const total = cards.reduce((sum, item) => sum + (item.quantity || 0), 0);
+  const paneCount = document.querySelector('#deck-pane-count');
+  if (paneCount) {
+    paneCount.hidden = !cards.length;
+    paneCount.textContent = `当前 ${total} 张`;
+  }
 }
 
 function syncDeckViewButtons() {
@@ -2592,7 +2688,7 @@ function renderManaValueDrill() {
   const groups = deckGroupsOf(items);
   host.innerHTML = `
     <div class="manabase-table-heading"><span>法术力值 ${mv ?? '—'} 的牌</span><small>${count(items)} 张 · ${curveSelectedMv === null ? '张数最多的一档，点柱子切换' : '再点一次柱子取消'}</small></div>
-    ${groups.length ? `<div class="manabase-drill-list">${groups.map((group) => `
+    ${groups.length ? `<div class="manabase-drill-list scroll-shadow">${groups.map((group) => `
       <section class="mana-value-group">
         <h4>${group.label}<span>${count(group.items)}</span></h4>
         <div class="deck-rows">${group.items.map((item) => deckRowMarkup(item, false)).join('')}</div>
@@ -2781,6 +2877,7 @@ async function addCardByName(rawName) {
   const name = (rawName || '').trim();
   if (!name) return;
   let card = { name };
+  let lookedUp = false;
   try {
     const response = await fetch(`/api/v1/card?name=${encodeURIComponent(name)}`);
     if (response.ok) {
@@ -2788,11 +2885,14 @@ async function addCardByName(rawName) {
       if (payload?.card?.name) {
         card = payload.card;
         card.land = String(payload.card.type_line || '').toLowerCase().includes('land');
+        lookedUp = true;
       }
     }
   } catch {
     // Offline / transient failure: keep the bare name row.
   }
+  // 查无此卡 / 查询失败时照常加入裸名行，但用 danger toast 明说后果
+  if (!lookedUp) showToast(`没查到「${name}」，已按名称原样加入`, 'danger');
   applyEdit((cards) => {
     const existing = cards.findIndex((item) => String(item.card?.name || '').toLowerCase() === name.toLowerCase());
     if (existing >= 0) {
@@ -2821,9 +2921,11 @@ async function exportDecklistText(button, text) {
   const copied = await copyTextToClipboard(text);
   if (copied) {
     button.textContent = '已复制';
+    showToast('牌表已复制到剪贴板');
   } else {
     downloadText('decklist.txt', text);
     button.textContent = '已下载';
+    showToast('牌表已下载 decklist.txt');
   }
   setTimeout(() => { button.textContent = original; }, 1600);
 }
@@ -2919,12 +3021,13 @@ function saveVersion() {
   if (versions.length > 20) versions.length = 20;
   saveVersions(versions);
   renderVersionsList();
+  showToast('快照已保存，可从「版本」面板载回');
 }
 
 function renderVersionsList() {
   const versions = loadVersions();
   if (!versions.length) {
-    editorVersionsList.innerHTML = '<p class="editor-empty">还没有保存的版本</p>';
+    editorVersionsList.innerHTML = '<p class="editor-empty">还没有快照</p>';
     return;
   }
   editorVersionsList.innerHTML = versions.map((version, index) => `
@@ -2945,6 +3048,7 @@ function loadVersion(index) {
   markDirty();
   renderDeckCards(editorCards);
   editorVersionsPanel.hidden = true;
+  showToast('已载入快照，可继续微调');
 }
 
 function deleteVersion(index) {
@@ -3151,6 +3255,8 @@ function openCardZoom(trigger) {
     zoomFacesBar.innerHTML = '';
     zoomFacesBar.hidden = true;
   }
+  const zoomHint = document.querySelector('#card-zoom-hint');
+  if (zoomHint) zoomHint.innerHTML = (zoomFaceList.length > 1 ? '<span class="kbd">←→</span> 切面 · ' : '') + '<span class="kbd">Esc</span> 关闭';
   zoomModal.hidden = false;
   zoomReturnFocus = trigger;
   setZoomInert(true);
@@ -3214,6 +3320,17 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !zoomModal.hidden) closeCardZoom();
+});
+// 多面卡：←→ 在放大层里循环切换正/背面（点按面切换钮的同一逻辑）
+document.addEventListener('keydown', (event) => {
+  if (zoomModal.hidden || !zoomFaceList.length) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const buttons = Array.from(zoomFacesBar.querySelectorAll('button[data-face]'));
+  if (!buttons.length) return;
+  const current = buttons.findIndex((button) => button.classList.contains('active'));
+  const next = event.key === 'ArrowRight' ? (current + 1) % buttons.length : (current - 1 + buttons.length) % buttons.length;
+  event.preventDefault();
+  buttons[next].click();
 });
 
 // Compose the hover preview's text block from a card's type line and rules text.
@@ -3569,28 +3686,6 @@ function escapeHTML(value) {
 // 上游被篡改时宁可让链接指向兜底站点，也不给脚本执行机会
 function safeExternalHref(url, fallback) {
   return /^https:\/\//i.test(String(url || '')) ? escapeHTML(url) : fallback;
-}
-
-// Scroll-triggered reveal, one-shot: 元素首次进入视口时加 in-view 并停止观察。
-// 显现动作只有「顶部色条 scaleX 划入」一种（位移淡入是最模板化的入场，
-// 已删）；一次性 reveal 后内容看过即定格。dataset 防止重复分析对同一元素
-// 重复注册。触屏设备与 reduced-motion 由 CSS 侧整体关闭。
-function initScrollAnimations() {
-  const observer = new IntersectionObserver((entries, obs) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('in-view');
-        obs.unobserve(entry.target);
-      }
-    });
-  }, { rootMargin: '50px 0px 50px 0px' });
-
-  document.querySelectorAll('.catalog-section, .result-card').forEach((el) => {
-    if (el.dataset.scrollAnimated) return;
-    el.dataset.scrollAnimated = '1';
-    el.classList.add('scroll-reveal');
-    observer.observe(el);
-  });
 }
 
 function handleRecommendationToggle(e) {
