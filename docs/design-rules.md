@@ -56,7 +56,7 @@ Tab）仍然只用墨纸 + 牌组色 `--accent`。
 ## 固定定位白名单
 
 `position: fixed` 只允许五处：`.sticky-nav`、`#deck-summary-bar`（窄屏底部
-汇总条）、`.card-preview`（悬浮预览）、`.card-zoom`（放大层）、`#toast-region`
+汇总条）、`.card-preview`（悬浮预览）、`.card-zoom`（放大层）、`#toast-region、`#counter-view`（移动端横屏计血器整页）`
 （操作反馈通知）。新的悬浮想法
 先问一句：它能不能在文档流里解决。
 

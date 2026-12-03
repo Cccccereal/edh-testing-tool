@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark">
   <title>Commander Power Check</title>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=41">
+  <link rel="stylesheet" href="/styles.css?v=48">
 
 </head>
 <body>
@@ -20,6 +20,7 @@
         <a href="#impact-section" class="sticky-nav-link">单卡权值</a>
         <a href="#combo-section" class="sticky-nav-link">Combo</a>
         <a href="#recommendation-section" class="sticky-nav-link">推荐</a>
+        <button type="button" class="sticky-nav-link" data-counter-open>计血器</button>
         <button type="button" class="sticky-nav-link" data-deck-pane-open aria-controls="deck-pane" aria-expanded="false">牌表编辑</button>
       </div>
       <button id="nav-back" class="nav-back" type="button" hidden aria-label="返回输入">← <span class="nav-back-label">返回输入</span></button>
@@ -76,13 +77,16 @@
       </form>
       <div class="build-entry">
         <button id="build-entry-button" class="ghost-button" type="button">我其实没有牌，想组牌 ↓</button>
-        <details class="rules-links-panel">
+        <div class="entry-links">
+          <button type="button" class="counter-entry-link" data-counter-open><span aria-hidden="true">→ </span>开个计血器</button>
+          <details class="rules-links-panel">
           <summary>我想查查规则</summary>
           <ul>
             <li><a href="https://mtgch.com/cr" target="_blank" rel="noopener noreferrer">大学院废墟（mtgch.com/cr）</a></li>
             <li><a href="https://www.cranial-insertion.com/" target="_blank" rel="noopener noreferrer">颅内植入（cranial-insertion.com）</a></li>
           </ul>
-        </details>
+          </details>
+        </div>
       </div>
     </section>
 
@@ -166,6 +170,24 @@
     </section>
     </div>
 
+    <div id="counter-view" hidden>
+      <header class="counter-head">
+        <h2>计血器</h2>
+        <div class="counter-head-actions">
+          <span class="counter-chips" role="group" aria-label="玩家数">
+            <button type="button" class="counter-chip" data-count-chip="2">2</button>
+            <button type="button" class="counter-chip" data-count-chip="3">3</button>
+            <button type="button" class="counter-chip is-active" data-count-chip="4">4</button>
+          </span>
+          <button id="counter-wakelock" class="ghost-button ghost-button--quiet" type="button">常亮 关</button>
+          <button id="counter-reset" class="ghost-button ghost-button--quiet" type="button">重置</button>
+          <button id="counter-back" class="ghost-button" type="button">返回</button>
+        </div>
+      </header>
+      <div class="counter-stage">
+        <div id="counter-grid" class="counter-grid" data-count="4" aria-label="玩家生命面板"></div>
+      </div>
+    </div>
     <div id="results-view" hidden>
     <section id="loading" class="loading" hidden aria-live="polite">
       <div class="loader"></div>
@@ -334,7 +356,7 @@
   <p id="app-version" class="app-version" hidden></p>
   <div id="toast-region" aria-live="polite" aria-label="通知"></div>
   <script src="/config.js?v=4"></script>
-  <script src="/app.js?v=20" defer></script>
+  <script src="/app.js?v=27" defer></script>
   <script>document.querySelector('#editor-versions-close').addEventListener('click', () => { document.querySelector('#editor-versions-panel').hidden = true; });</script>
 </body>
 </html>

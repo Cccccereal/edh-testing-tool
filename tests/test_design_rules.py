@@ -20,7 +20,7 @@ CSS = Path(__file__).resolve().parent.parent / "cmd" / "server" / "web" / "style
 # 与 docs/design-rules.md 同步维护。
 RADIUS_LITERALS = {"0", "2px", "4px", "50%"}
 ZINDEX_LITERALS = {"0", "1"}
-FIXED_ALLOWLIST = {".sticky-nav", "#deck-summary-bar", ".card-preview", ".card-zoom", "#toast-region"}
+FIXED_ALLOWLIST = {".sticky-nav", "#deck-summary-bar", ".card-preview", ".card-zoom", "#toast-region", "#counter-view"}
 
 
 def blocks(css: str):

@@ -1725,6 +1725,332 @@ function deckColorIdentity(commanders) {
   return [...MANA_COLORS, 'C'].filter((color) => present.has(color));
 }
 
+// --- 计血器（EDH 生命计数器，vanilla 实现） ------------------------------------
+// 参照开源 Life Trinket / magic-life-wheel 的交互：大命中区左右半屏加减、
+// 对面玩家面板旋转 180°、指挥官伤害按对手分列（21 判负）、中毒（10 判负）、
+// 屏幕常亮。状态存本机，对局中途刷新不丢。
+const counterView = document.querySelector('#counter-view');
+const counterGrid = document.querySelector('#counter-grid');
+const COUNTER_KEY = 'powerlevel.counter.v1';
+let counterState = { count: 4, players: [] };
+let counterReturnView = 'input';
+let counterHoldTimer = null;
+let counterRepeatTimer = null;
+let wakelockSentinel = null;
+let wakelockWanted = false;
+let counterResetArmed = false;
+
+function counterDefaults() {
+  return Array.from({ length: 4 }, () => ({ life: 40, poison: 0, cmd: [0, 0, 0, 0] }));
+}
+
+function counterLoad() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(COUNTER_KEY) || 'null');
+    if (saved && Array.isArray(saved.players) && saved.players.length === 4) {
+      counterState = { count: Math.min(Math.max(saved.count, 2), 4), players: saved.players };
+      return;
+    }
+  } catch { /* 存储不可用就开新局 */ }
+  counterState = { count: 4, players: counterDefaults() };
+}
+
+function counterSave() {
+  try { localStorage.setItem(COUNTER_KEY, JSON.stringify(counterState)); } catch { /* 存储不可用只在本次会话生效 */ }
+}
+
+// 判负看「承受方」：任一来源（含自己的被夺控指挥官）对我累计 ≥21、中毒 ≥10、
+// 或生命 ≤0。指挥官伤害同时计入总生命（分开记只为这条 21 判负）
+// 座位几何：每个玩家在桌面网格里的位置（行, 列）——2 人上下相对、
+// 3 人三角、4 人四角。特殊计数小窗按它摆成一张桌面小地图：
+// 伤害从屏幕上哪个方向来，格子就在哪个方向，文字只写来的人
+function counterSeat(idx) {
+  if (counterState.count === 2) return idx === 0 ? { row: 1, col: 0 } : { row: 0, col: 0 };
+  if (counterState.count === 3) {
+    if (idx === 0) return { row: 1, col: 0 };
+    return { row: 0, col: idx - 1 };
+  }
+  if (idx === 0) return { row: 1, col: 0 };
+  if (idx === 3) return { row: 1, col: 1 };
+  return { row: 0, col: idx - 1 };
+}
+
+function counterIsLost(idx) {
+  const p = counterState.players[idx];
+  if (!p) return false;
+  const cmdTaken = counterState.players.some((q, j) => j < counterState.count && (q.cmd[idx] || 0) >= 21);
+  return p.life <= 0 || p.poison >= 10 || cmdTaken;
+}
+
+function counterRender() {
+  counterGrid.dataset.count = String(counterState.count);
+  // 座位次序：P1 你自己（正对屏幕下缘），对面的玩家转 180°
+  const order = counterState.count === 2 ? [1, 0] : [1, 2, 0].concat(counterState.count === 4 ? [3] : []);
+  counterGrid.innerHTML = order.map((idx) => {
+    const p = counterState.players[idx];
+    const isFlipped = idx === 1 || idx === 2; // 对面长边的玩家（3/4 人局的上排）
+    const flipped = isFlipped ? ' is-flipped' : '';
+    const lost = counterIsLost(idx) ? ' is-lost' : '';
+    // 翻转面板的格子先行列反转，面板转 180° 后屏幕上仍是真实方位；2 人局只有一列
+    const spot = (j) => {
+      const s = counterSeat(j);
+      const row = isFlipped ? 2 - s.row : s.row + 1;
+      const col = counterState.count === 2 ? 1 : (isFlipped ? 2 - s.col : s.col + 1);
+      return `grid-area:${row} / ${col}`;
+    };
+    const cmdCells = counterState.players.slice(0, counterState.count).map((_, j) => {
+      const from = j === idx ? '自己' : `玩家${j + 1}`;
+      return `
+      <span class="cp-cmd-cell" style="${spot(j)}">
+        <span class="cp-cmd-name">${from}</span>
+        <span class="cp-cmd-ctrl">
+          <button type="button" class="cp-mini" data-cmd="-1" data-player="${idx}" data-opponent="${j}" aria-label="来自${from}的指挥官伤害 −1">−</button>
+          <span class="cp-cmd-num" data-opponent="${j}">${p.cmd[j] || 0}</span>
+          <button type="button" class="cp-mini" data-cmd="1" data-player="${idx}" data-opponent="${j}" aria-label="来自${from}的指挥官伤害 +1">＋</button>
+        </span>
+      </span>`;
+    }).join('');
+    return `
+    <section class="counter-player${flipped}${lost}" data-player="${idx}">
+      <div class="cp-life">${isFlipped ? `
+        <button type="button" class="cp-zone" data-life="1" data-player="${idx}" aria-label="玩家 ${idx + 1} 生命 +1"></button>
+        <span class="cp-num" data-num>${p.life}</span>
+        <button type="button" class="cp-zone" data-life="-1" data-player="${idx}" aria-label="玩家 ${idx + 1} 生命 −1"></button>` : `
+        <button type="button" class="cp-zone" data-life="-1" data-player="${idx}" aria-label="玩家 ${idx + 1} 生命 −1"></button>
+        <span class="cp-num" data-num>${p.life}</span>
+        <button type="button" class="cp-zone" data-life="1" data-player="${idx}" aria-label="玩家 ${idx + 1} 生命 +1"></button>`}
+      </div>
+      <div class="cp-bar">
+        <span class="cp-name">玩家 ${idx + 1}</span>
+        <span class="cp-poi-chip" data-poi-chip${p.poison ? '' : ' hidden'}>毒 ${p.poison}</span>
+        <span class="cp-out" data-out hidden>出局</span>
+        <button type="button" class="cp-extra-toggle" data-extra-toggle aria-expanded="false" aria-label="展开特殊计数小窗">⋯</button>
+      </div>
+      <div class="cp-extra" data-extra hidden>
+        <div class="cp-extra-head">
+          <span>特殊计数</span>
+          <button type="button" class="cp-extra-close" data-extra-close aria-label="关闭特殊计数">✕</button>
+        </div>
+        <div class="cp-row"><span class="cp-row-label">中毒</span>
+          <span class="cp-cmd-cell">
+            <button type="button" class="cp-mini" data-poison="-1" data-player="${idx}" aria-label="中毒 −1">−</button>
+            <span class="cp-poi-num" data-poi-num>${p.poison}</span>
+            <button type="button" class="cp-mini" data-poison="1" data-player="${idx}" aria-label="中毒 +1">＋</button>
+            <span class="cp-poi-max">/ 10</span>
+          </span>
+        </div>
+        <div class="cp-cmd-block">
+          <span class="cp-row-label">指挥官伤害</span>
+          <span class="cp-cmd-cells">${cmdCells}</span>
+        </div>
+      </div>
+    </section>`;
+  }).join('');
+  counterGrid.querySelectorAll('.counter-player').forEach((panel) => {
+    counterUpdatePanel(panel, Number(panel.dataset.player));
+  });
+  document.querySelectorAll('[data-count-chip]').forEach((chip) => {
+    chip.classList.toggle('is-active', Number(chip.dataset.countChip) === counterState.count);
+  });
+}
+
+function counterUpdatePanel(panel, idx) {
+  const player = counterState.players[idx];
+  if (!panel || !player) return;
+  panel.querySelector('[data-num]').textContent = player.life;
+  const poiChip = panel.querySelector('[data-poi-chip]');
+  poiChip.hidden = player.poison === 0;
+  poiChip.textContent = `毒 ${player.poison}`;
+  panel.querySelector('[data-poi-num]').textContent = player.poison;
+  panel.querySelectorAll('.cp-cmd-num').forEach((el) => {
+    el.textContent = player.cmd[Number(el.dataset.opponent)] || 0;
+  });
+  panel.classList.toggle('is-lost', counterIsLost(idx));
+  const out = panel.querySelector('[data-out]');
+  if (out) out.hidden = !counterIsLost(idx);
+}
+
+function counterAdjust(playerIdx, field, delta, opponent) {
+  const player = counterState.players[playerIdx];
+  if (!player) return;
+  if (field === 'life') player.life += delta;
+  else if (field === 'poison') player.poison = Math.max(0, player.poison + delta);
+  else if (field === 'cmd') {
+    // 指挥官伤害就是生命伤害：+1 伤 → 承受方总生命 −1；点错减回时回 +1
+    const before = player.cmd[opponent] || 0;
+    const after = Math.max(0, before + delta);
+    const applied = after - before;
+    player.cmd[opponent] = after;
+    if (applied) {
+      const victim = counterState.players[opponent];
+      victim.life -= applied;
+    }
+  }
+  counterSave();
+  const panel = counterGrid.querySelector(`.counter-player[data-player="${playerIdx}"]`);
+  counterUpdatePanel(panel, playerIdx);
+  // 指挥官伤害的判负在承受方：加完把对手面板也重判一次
+  if (field === 'cmd') {
+    counterUpdatePanel(counterGrid.querySelector(`.counter-player[data-player="${opponent}"]`), opponent);
+  }
+}
+
+function counterStopHold() {
+  clearTimeout(counterHoldTimer);
+  clearInterval(counterRepeatTimer);
+  counterHoldTimer = null;
+  counterRepeatTimer = null;
+}
+
+// 大命中区：按下即生效，长按 0.45s 后每 0.16s 连跳
+counterGrid.addEventListener('pointerdown', (event) => {
+  const zone = event.target.closest('[data-life]');
+  if (!zone) return;
+  event.preventDefault();
+  const idx = Number(zone.dataset.player);
+  const delta = Number(zone.dataset.life);
+  counterAdjust(idx, 'life', delta);
+  counterStopHold();
+  counterHoldTimer = setTimeout(() => {
+    counterRepeatTimer = setInterval(() => counterAdjust(idx, 'life', delta), 160);
+  }, 450);
+});
+window.addEventListener('pointerup', counterStopHold);
+window.addEventListener('pointercancel', counterStopHold);
+counterGrid.addEventListener('contextmenu', (event) => {
+  if (event.target.closest('[data-life]')) event.preventDefault();
+});
+counterGrid.addEventListener('click', (event) => {
+  const poison = event.target.closest('[data-poison]');
+  if (poison) { counterAdjust(Number(poison.dataset.player), 'poison', Number(poison.dataset.poison)); return; }
+  const cmd = event.target.closest('[data-cmd]');
+  if (cmd) { counterAdjust(Number(cmd.dataset.player), 'cmd', Number(cmd.dataset.cmd), Number(cmd.dataset.opponent)); return; }
+  const toggle = event.target.closest('[data-extra-toggle]');
+  if (toggle) {
+    const extra = toggle.closest('.counter-player').querySelector('[data-extra]');
+    const open = extra.hidden;
+    extra.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '⌃' : '⋯';
+    return;
+  }
+  const close = event.target.closest('[data-extra-close]');
+  if (close) {
+    const extra = close.closest('.counter-player').querySelector('[data-extra]');
+    extra.hidden = true;
+    const toggleButton = close.closest('.counter-player').querySelector('[data-extra-toggle]');
+    toggleButton.setAttribute('aria-expanded', 'false');
+    toggleButton.textContent = '⋯';
+  }
+});
+
+document.querySelectorAll('[data-count-chip]').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    const next = Number(chip.dataset.countChip);
+    // 双人局起始 20（Duel Commander）：没动过的血量随人数在 20/40 间换挡，动过的不动
+    counterState.players.forEach((p) => {
+      if (next === 2 && p.life === 40) p.life = 20;
+      else if (next !== 2 && p.life === 20) p.life = 40;
+    });
+    counterState.count = next;
+    counterSave();
+    counterRender();
+  });
+});
+
+// 重置两段确认：第一次点击进入「确认重置？」，2.5 秒内再点才清盘
+document.querySelector('#counter-reset')?.addEventListener('click', () => {
+  const button = document.querySelector('#counter-reset');
+  if (!counterResetArmed) {
+    counterResetArmed = true;
+    button.textContent = '确认重置？';
+    setTimeout(() => { counterResetArmed = false; button.textContent = '重置'; }, 2500);
+    return;
+  }
+  counterResetArmed = false;
+  counterState.players = counterDefaults();
+  if (counterState.count === 2) counterState.players.forEach((p) => { p.life = 20; });
+  counterSave();
+  counterRender();
+  button.textContent = '重置';
+  showToast('计血器已重置');
+});
+
+// 屏幕常亮：对局中申请 Wake Lock；切走再回来自动续期
+async function counterToggleWakeLock() {
+  const button = document.querySelector('#counter-wakelock');
+  try {
+    if (wakelockSentinel) {
+      await wakelockSentinel.release();
+      wakelockSentinel = null;
+      wakelockWanted = false;
+    } else {
+      wakelockSentinel = await navigator.wakeLock.request('screen');
+      wakelockWanted = true;
+      wakelockSentinel.addEventListener('release', () => {
+        document.querySelector('#counter-wakelock')?.classList.remove('is-on');
+      });
+    }
+  } catch {
+    showToast('此设备不支持屏幕常亮', 'danger');
+    wakelockWanted = false;
+  }
+  button?.classList.toggle('is-on', Boolean(wakelockSentinel));
+  if (button) button.textContent = wakelockSentinel ? '常亮 开' : '常亮 关';
+}
+document.querySelector('#counter-wakelock')?.addEventListener('click', counterToggleWakeLock);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !wakelockWanted || wakelockSentinel || counterView.hidden) return;
+  navigator.wakeLock?.request('screen').then((sentinel) => { wakelockSentinel = sentinel; }).catch(() => {});
+});
+
+// 视图进出
+function showCounterView() {
+  counterReturnView = resultsView.hidden ? 'input' : 'results';
+  counterLoad();
+  counterRender();
+  counterView.hidden = false;
+  inputView.hidden = true;
+  resultsView.hidden = true;
+  builderView.hidden = true;
+  const links = document.querySelector('#sticky-nav-links');
+  if (links) links.hidden = true;
+  if (navBackButton) navBackButton.hidden = true;
+  if (retryButton) retryButton.hidden = true;
+  hideDeckSummary();
+  document.body.classList.add('counter-open');
+  window.scrollTo(0, 0);
+}
+
+function hideCounterView() {
+  counterView.hidden = true;
+  document.body.classList.remove('counter-open');
+  if (wakelockSentinel) {
+    wakelockSentinel.release().catch(() => {});
+    wakelockSentinel = null;
+    wakelockWanted = false;
+    document.querySelector('#counter-wakelock')?.classList.remove('is-on');
+    const button = document.querySelector('#counter-wakelock');
+    if (button) button.textContent = '常亮 关';
+  }
+  if (counterReturnView === 'results') {
+    showResultsView();
+    document.body.classList.add('has-summary');
+  } else {
+    showInputView();
+  }
+}
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('[data-counter-open]')) {
+    event.preventDefault();
+    showCounterView();
+  }
+});
+document.querySelector('#counter-back')?.addEventListener('click', hideCounterView);
+
+counterLoad();
+
 // --- Toast（学 HeroUI：栈式通知、语义变体、悬停暂缓消失） ----------------------
 // 用途：导出/快照这类「按钮文字一闪而过」的操作反馈，给它一个不随滚动丢失的出口
 const toastRegion = document.querySelector('#toast-region');
