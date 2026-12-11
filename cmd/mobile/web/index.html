@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark">
   <title>Commander Power Check</title>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=48">
+  <link rel="stylesheet" href="/styles.css?v=49">
 
 </head>
 <body>
@@ -78,7 +78,7 @@
       <div class="build-entry">
         <button id="build-entry-button" class="ghost-button" type="button">我其实没有牌，想组牌 ↓</button>
         <div class="entry-links">
-          <button type="button" class="counter-entry-link" data-counter-open><span aria-hidden="true">→ </span>开个计血器</button>
+          <button type="button" class="counter-entry-link" data-counter-open>开个计血器</button>
           <details class="rules-links-panel">
           <summary>我想查查规则</summary>
           <ul>
@@ -90,16 +90,17 @@
       </div>
     </section>
 
-    <!-- 手牌展开：五张卡扇形微倾、边缘叠压，像摊开的一副牌；悬停那张摆正抬起。
-         按原生一半尺寸显示（488px 源图 → ~190px，缩小无损清晰）。图源为
-         Scryfall 官方 CDN 的固定路径，经 /img 代理落盘缓存 -->
-    <div class="landing-hand scroll-shadow--x">
-        <button type="button" class="landing-card" style="--tilt:-8deg; --lift:10px" data-zoom-src="/img/normal/front/4/6/4645eebf-c9fc-4ee7-b646-61dc1205b4b0.jpg?179311" data-preview-name="Swords to Plowshares" aria-label="查看 Swords to Plowshares 大图"><img src="/img/normal/front/4/6/4645eebf-c9fc-4ee7-b646-61dc1205b4b0.jpg?179311" alt="Swords to Plowshares" loading="lazy"></button>
-        <button type="button" class="landing-card" style="--tilt:-4deg; --lift:2px" data-zoom-src="/img/normal/front/d/f/dfb7c4b9-f2f4-4d4e-baf2-86551c8150fe.jpg?178391" data-preview-name="Cyclonic Rift" aria-label="查看 Cyclonic Rift 大图"><img src="/img/normal/front/d/f/dfb7c4b9-f2f4-4d4e-baf2-86551c8150fe.jpg?178391" alt="Cyclonic Rift" loading="lazy"></button>
-        <button type="button" class="landing-card" style="--tilt:0deg; --lift:0px" data-zoom-src="/img/normal/front/a/2/a24b4cb6-cebb-428b-8654-74347a6a8d63.jpg?178391" data-preview-name="Demonic Tutor" aria-label="查看 Demonic Tutor 大图"><img src="/img/normal/front/a/2/a24b4cb6-cebb-428b-8654-74347a6a8d63.jpg?178391" alt="Demonic Tutor" loading="lazy"></button>
-        <button type="button" class="landing-card" style="--tilt:4deg; --lift:2px" data-zoom-src="/img/normal/front/7/1/71067239-d46f-4201-a91c-6aa4c41fa8b1.jpg?178390" data-preview-name="Vandalblast" aria-label="查看 Vandalblast 大图"><img src="/img/normal/front/7/1/71067239-d46f-4201-a91c-6aa4c41fa8b1.jpg?178390" alt="Vandalblast" loading="lazy"></button>
-        <button type="button" class="landing-card" style="--tilt:8deg; --lift:10px" data-zoom-src="/img/normal/front/a/7/a78f5d3f-74d6-4ec1-89c4-e24639d3f4ba.jpg?179328" data-preview-name="Cultivate" aria-label="查看 Cultivate 大图"><img src="/img/normal/front/a/7/a78f5d3f-74d6-4ec1-89c4-e24639d3f4ba.jpg?179328" alt="Cultivate" loading="lazy"></button>
-      </div>
+    <!-- 手牌展开：五张 WUBRG 纯色圆角牌框（白/蓝/黑/红/绿），零图片零请求——
+         此前的 Scryfall 卡图常加载失败，纯 CSS 框永不落空也不占带宽。
+         每张的倾角/垂坠/横移都带微小错位，像真人手里摊开的一副牌；
+         扇形的具体数值都在 styles.css 的 .landing-card:nth-child 里调 -->
+    <div class="landing-hand" aria-hidden="true">
+      <div class="landing-card"></div>
+      <div class="landing-card"></div>
+      <div class="landing-card"></div>
+      <div class="landing-card"></div>
+      <div class="landing-card"></div>
+    </div>
     </div>
 
     <div id="builder-view" hidden>
