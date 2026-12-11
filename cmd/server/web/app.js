@@ -3548,7 +3548,7 @@ function loadPreviewArt(card, source, apply) {
 // large art URL in data-zoom-src; clicking the backdrop, the × or pressing Escape
 // closes it. The layer is a true modal: everything else goes inert while it is open.
 function openCardZoom(trigger) {
-  const card = trigger.closest('[data-zoom-src]');
+  const card = trigger.closest('[data-zoom-src], [data-preview-src]');
   if (!card) return;
   const source = card.dataset.zoomSrc || card.dataset.previewSrc;
   if (!source) return;
@@ -3642,6 +3642,13 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('[data-card-zoom-close]')) {
     closeCardZoom();
     return;
+  }
+  // 单卡权值散点只挂 data-preview-src（桌面靠 hover 浮层预览），触屏没有
+  // hover 可依赖，点散点直接进放大层；桌面点散点原先无响应，行为对齐
+  const impactDot = event.target.closest('.impact-dot');
+  if (impactDot) {
+    event.preventDefault();
+    openCardZoom(impactDot);
   }
 });
 document.addEventListener('keydown', (event) => {

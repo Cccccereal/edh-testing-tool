@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="dark">
   <title>Commander Power Check</title>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=49">
+  <link rel="stylesheet" href="/styles.css?v=50">
 
 </head>
 <body>
@@ -76,9 +76,9 @@
         </details>
       </form>
       <div class="build-entry">
-        <button id="build-entry-button" class="ghost-button" type="button">我其实没有牌，想组牌 ↓</button>
+        <button id="build-entry-button" class="entry-link entry-link--primary" type="button">我其实没有牌，想组牌</button>
         <div class="entry-links">
-          <button type="button" class="counter-entry-link" data-counter-open>开个计血器</button>
+          <button type="button" class="entry-link" data-counter-open>开个计血器</button>
           <details class="rules-links-panel">
           <summary>我想查查规则</summary>
           <ul>
@@ -90,9 +90,9 @@
       </div>
     </section>
 
-    <!-- 手牌展开：五张 WUBRG 纯色圆角牌框（白/蓝/黑/红/绿），零图片零请求——
-         此前的 Scryfall 卡图常加载失败，纯 CSS 框永不落空也不占带宽。
-         每张的倾角/垂坠/横移都带微小错位，像真人手里摊开的一副牌；
+    <!-- 手牌展开：五张纯色圆角牌框（GWUBR 绿/白/蓝/黑/红，红绿不相邻），
+         零图片零请求——此前的 Scryfall 卡图常加载失败，纯 CSS 框永不落空
+         也不占带宽。牌张绕牌堆底缘下方的握点逐张辐射（10° 步进），
          扇形的具体数值都在 styles.css 的 .landing-card:nth-child 里调 -->
     <div class="landing-hand" aria-hidden="true">
       <div class="landing-card"></div>
