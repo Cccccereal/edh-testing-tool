@@ -13,7 +13,7 @@
   </script>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/powerlevel-text-regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=59">
+  <link rel="stylesheet" href="/styles.css?v=60">
 
 </head>
 <body>
@@ -61,7 +61,6 @@
       </div>
       <form id="analyze-form" novalidate>
         <label class="sr-only" for="deck-url">Moxfield 牌组地址</label>
-        <a class="moxfield-link" href="https://moxfield.com/" target="_blank" rel="noopener noreferrer">前往 Moxfield 首页 ↗</a>
         <div class="input-row">
           <input id="deck-url" name="url" type="url" autocomplete="url" spellcheck="false"
             placeholder="https://moxfield.com/decks/…"
@@ -82,18 +81,19 @@
           <textarea id="decklist-input" rows="10" placeholder="Commander&#10;1 Ria Ivor, Bane of Bladehold&#10;&#10;Deck&#10;1 Sol Ring" aria-describedby="form-message"></textarea>
         </details>
       </form>
+      <!-- 入口群组：四项水平并列——主入口（墨色）+ 两个次入口（▶ 三角包）+
+           外链（↗ 箭头语法区分，不用三角）。窄屏折行成两行 -->
       <div class="build-entry">
         <button id="build-entry-button" class="entry-link entry-link--primary" type="button">我其实没有牌，想组牌</button>
-        <div class="entry-links">
-          <button type="button" class="entry-link" data-counter-open>开个计血器</button>
-          <details class="rules-links-panel">
+        <button type="button" class="entry-link" data-counter-open>开个计血器</button>
+        <details class="rules-links-panel">
           <summary>我想查查规则</summary>
           <ul>
             <li><a href="https://mtgch.com/cr" target="_blank" rel="noopener noreferrer">大学院废墟（mtgch.com/cr）</a></li>
             <li><a href="https://www.cranial-insertion.com/" target="_blank" rel="noopener noreferrer">颅内植入（cranial-insertion.com）</a></li>
           </ul>
-          </details>
-        </div>
+        </details>
+        <a class="entry-link entry-link--ext moxfield-link" href="https://moxfield.com/" target="_blank" rel="noopener noreferrer">前往 Moxfield 首页 <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
@@ -379,7 +379,7 @@
   <p id="app-version" class="app-version" hidden></p>
   <div id="toast-region" aria-live="polite" aria-label="通知"></div>
   <script src="/config.js?v=4"></script>
-  <script src="/app.js?v=31" defer></script>
+  <script src="/app.js?v=32" defer></script>
   <script>document.querySelector('#editor-versions-close').addEventListener('click', () => { document.querySelector('#editor-versions-panel').hidden = true; });</script>
 </body>
 </html>

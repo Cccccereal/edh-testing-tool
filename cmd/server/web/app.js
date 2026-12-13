@@ -2221,6 +2221,28 @@ document.querySelectorAll('[data-summary-top]').forEach((button) => {
   });
 });
 
+// 规则下拉防出框：入口行水平并列后，面板可能落在行中段或换行行首——
+// 右锚/左锚都可能伸出视口。展开时量一次视口：贴左 12px 内改锚左缘，
+// 贴右 12px 内改锚右缘（12px = 版心最小页边）。
+const rulesPanel = document.querySelector('.rules-links-panel');
+if (rulesPanel) {
+  rulesPanel.addEventListener('toggle', () => {
+    const list = rulesPanel.querySelector('ul');
+    if (!list) return;
+    list.style.left = '';
+    list.style.right = '';
+    if (!rulesPanel.open) return;
+    const rect = list.getBoundingClientRect();
+    if (rect.left < 12) {
+      list.style.left = '12px';
+      list.style.right = 'auto';
+    } else if (rect.right > window.innerWidth - 12) {
+      list.style.right = '12px';
+      list.style.left = 'auto';
+    }
+  });
+}
+
 function renderDeckHeader(commanders, payload) {
   // 报头带：刊号行 = 张数 + 分析日期（本机时钟），像期刊的期号一样标注这一期
   const reportHead = document.querySelector('.deck-report-head');
