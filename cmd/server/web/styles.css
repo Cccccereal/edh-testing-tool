@@ -9,6 +9,22 @@
   font-style: normal;
   font-display: swap;
 }
+/* 正文字体：自托管 Noto Serif SC 子集（Regular/Bold 两档，见 --font-read 注释）。
+   子集按站点文案裁切（同显示字体的码位集），未覆盖的生僻中文牌名回退后续栈 */
+@font-face {
+  font-family: "PowerLevel Text";
+  src: url("/fonts/powerlevel-text-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PowerLevel Text";
+  src: url("/fonts/powerlevel-text-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   color-scheme: dark;
@@ -20,6 +36,10 @@
   --surface-well: #0e100d; /* 输入槽底：图底反转，凹下去装内容，全页最深的面 */
   --line: #454941;
   --hairline: rgba(255, 255, 255, .13); /* 发丝线：只做行分隔，不做容器描边（.13 是暖黑底上的可见下限） */
+  /* 正文阅读字体：自托管 Noto Serif SC 子集（同一码位集，283/291KB woff2）。
+     黑体标题 + 宋体正文的印刷搭配——判词、建议、题注、说明这些「读」的文字
+     用宋体；标签、按钮、数字、导航等「界面」文字保持黑体系 */
+  --font-read: "PowerLevel Text", "Georgia", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
   /* 间距节奏：4px 基格——margin/padding/gap 只取格点（闸门把关） */
   --space-1: 4px;
   --space-2: 8px;
@@ -101,6 +121,20 @@ input, textarea { caret-color: var(--accent); }
 /* hidden 属性必须无条件生效：不然任何自带 display 的类（.builder-partner-row 等）
    都会把 UA 的 [hidden]{display:none} 顶掉，渲染成空壳 */
 [hidden] { display: none !important; }
+/* 「读」的文字（宋体）：判词、建议、题注、说明、卡牌叙述——页面里供阅读的散文。
+   控件、标签、数字、导航仍走黑体系（--font-body/--font-ui）。字族分工见宪法
+   双语法则一节；新增长文本先问该不该进这一组 */
+.verdict p, .section-note, .panel-heading p, .deck-strip p,
+.impact-hint, .manabase-curve-hint, .manabase-formula, .manabase-color-meta,
+.construction-hint, .construction-metric > p, .construction-metric li span,
+.suggestions-summary, .suggestion-item p, .suggestion-heading small,
+.provider-disclosure, .provider-error, .provider-muted,
+.form-message, .warning, .combo-result, .combo-card details:not(.mtg-card), .combo-card li,
+.recommendation-card > p, .recommendation-fills span,
+.editor-dirty-note, .decklist-filter-note, .editor-compare-note,
+#card-preview-oracle, #card-zoom-oracle, .builder-oracle {
+  font-family: var(--font-read);
+}
 html { font-size: 17px; }
 body {
   margin: 0;
@@ -152,7 +186,8 @@ button { cursor: pointer; }
 .sticky-nav-links {
   mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
 }
-.sticky-nav-link { padding: var(--space-4) 20px; color: var(--muted); font-size: var(--text-sm); font-weight: 600; letter-spacing: .05em; text-decoration: none; white-space: nowrap; transition: color .15s, background .15s; border-bottom: 2px solid transparent; }
+/* 导航链接 = running head：英文短词全大写（中文按钮不受 text-transform 影响） */
+.sticky-nav-link { padding: var(--space-4) 20px; color: var(--muted); font-size: var(--text-sm); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; white-space: nowrap; transition: color .15s, background .15s; border-bottom: 2px solid transparent; }
 .sticky-nav-link:hover { color: var(--ink); }
 .sticky-nav-link.active { color: var(--accent); border-bottom-color: var(--accent); }
 button.sticky-nav-link { font-family: var(--font-ui); background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
@@ -224,7 +259,9 @@ html { overflow-x: clip; }
   /* 手机上牌略缩（±40° 两端的牌头要留在 390px 屏内），居中对称展开 */
   .landing-hand { --card-w: clamp(72px, 18vw, 108px); margin-top: 36px; justify-content: center; }
 }
-h1 { margin: 0; font-family: var(--font-display); font-size: clamp(56px, 8vw, 106px); line-height: .9; letter-spacing: -.06em; font-weight: 780; }
+/* 刊头 eyebrow：站名小签，杂志封面的 masthead 语法（双语法则：显示层英文） */
+.hero-eyebrow { margin: 0 0 var(--space-4); color: var(--muted); font: 700 13px var(--font-ui); letter-spacing: .18em; text-transform: uppercase; }
+h1 { margin: 0; font-family: var(--font-display); font-size: clamp(56px, 8vw, 106px); line-height: .9; letter-spacing: -.04em; font-weight: 780; text-transform: uppercase; }
 /* 第二行推向版心右缘：与第一行错位成对角构图，右上留白被用起来，
    页面不再「左边一坨、右边全空」 */
 h1 span { display: block; margin-left: auto; width: fit-content; color: var(--muted); }
@@ -334,6 +371,18 @@ input:focus { box-shadow: inset 0 0 0 2px var(--accent); outline: 2px solid var(
 }
 .deck-strip-body { position: relative; z-index: 1; display: grid; align-content: end; gap: var(--space-2); min-width: 0; padding: 116px 0 var(--space-3); }
 .deck-strip h2 { font-size: clamp(30px, 4vw, 52px); font-family: var(--font-display); letter-spacing: -.03em; }
+/* 报头带（印刷前页）：2px 墨线起笔、发丝线收底，刊名小签在纸面上，
+   刊号行（张数 · 分析日期）贴右——「这是一期关于这副牌的报告」 */
+.deck-report-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 calc(50% - 50vw);
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--hairline);
+  padding: var(--space-3) max(24px, calc((100vw - 1192px) / 2 + 24px));
+}
+.deck-masthead { margin: 0; color: var(--ink); font: 700 13px var(--font-ui); letter-spacing: .22em; text-transform: uppercase; }
+.deck-issue { color: var(--muted); font: 600 12px var(--font-ui); letter-spacing: .14em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .deck-colors { align-items: center; }
 .deck-strip .deck-score-note { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .deck-score-note.is-up, .deck-score-note.is-down { color: var(--ok); font-weight: 600; }
@@ -355,13 +404,16 @@ input:focus { box-shadow: inset 0 0 0 2px var(--accent); outline: 2px solid var(
   grid-auto-columns: 1fr;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%), linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
   -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(180deg, transparent 0, #000 14%, #000 86%, transparent 100%), linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%), linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
   mask-composite: intersect;
 }
 .deck-cover-art { position: relative; overflow: hidden; }
 .deck-cover-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+/* 夜间变体的图版做色调适配：原画压暗一档，不再以亮蓝大块压在近黑纸面上 */
+.deck-cover-art img { filter: brightness(.78) saturate(.92); }
+:root.light-mode .deck-cover-art img { filter: none; }
 /* 底部渐变：牌名区的对比度垫底 + 横幅向下融进页面底色 */
 .deck-strip::after {
   content: "";
@@ -410,11 +462,18 @@ html { overflow-x: clip; }
 .ghost-button--quiet:active { background: transparent; }
 .ghost-button--quiet:disabled { border-color: transparent; color: var(--muted); }
 .warning { margin: 20px 0; padding: var(--space-1) 0 var(--space-1) var(--space-4); border-left: 3px solid rgba(255,115,92,.7); color: #ffc0b5; font-size: var(--text-md); }
-/* 两栏评分等宽等大：双模型平起平坐，中间一道发丝竖线分隔。 */
-.result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; margin-top: var(--space-6); content-visibility: auto; }
+/* 导语（standfirst）：一句话中文判词，eyebrow 是英文小签。20px 走数据标题
+   事实档——它是本页最先被读的正文，不是装饰。 */
+.verdict { max-width: 1020px; margin: var(--space-6) 0 0; }
+.verdict-eyebrow { display: block; margin-bottom: var(--space-2); color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .18em; text-transform: uppercase; }
+.verdict p { margin: 0; font-size: 20px; line-height: 1.55; overflow-wrap: anywhere; }
+.verdict p strong { font-weight: 700; }
+/* 比分横排（box score）：印刷赛果表的三层规线——报头上一道 2px 墨线，
+   栏名下、比分下各一道发丝线。双模型平起平坐，中缝一道发丝竖线。 */
+.result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; margin-top: var(--space-6); border-top: 2px solid var(--ink); padding-top: var(--space-4); content-visibility: auto; }
 .result-card { display: flex; flex-direction: column; content-visibility: auto; }
 .salt-card { border-left: 1px solid var(--hairline); padding-left: var(--space-5); }
-.card-topline { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); justify-content: space-between; align-items: center; width: 100%; padding: var(--space-3) 0 0; border: 0; background: transparent; color: var(--ink); font: 700 14px var(--font-ui); letter-spacing: .1em; text-align: left; cursor: pointer; }
+.card-topline { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); justify-content: space-between; align-items: center; width: 100%; padding: var(--space-2) 0; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; color: var(--ink); font: 700 14px var(--font-ui); letter-spacing: .1em; text-align: left; cursor: pointer; }
 .card-topline:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* 状态字（等待/完成/失败/跳过）整词换行：textZoom 放大时落到第二行，而不是
    挤在标题同一行里让标题折行互相叠压。 */
@@ -424,7 +483,8 @@ html { overflow-x: clip; }
 .result-card.collapsed .card-content,
 .result-card.collapsed .provider-link { display: none; }
 .status { color: var(--muted); }
-.status.success { color: var(--ok); }
+/* 正常态静音：印刷报告不为「一切正常」鸣笛，只有失败（橙）需要出声 */
+.status.success { color: var(--muted); }
 .status.error { color: var(--orange); }
 .status.muted { color: var(--muted); }
 .card-content { padding: 20px 0 var(--space-2); flex: 1; }
@@ -434,7 +494,7 @@ html { overflow-x: clip; }
 .edh-card .provider-link:hover { background: var(--blue); }
 .edh-card .provider-link:focus-visible { outline-color: var(--blue); }
 .provider-link span { font-size: 20px; }
-.hero-metric { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-6); }
+.hero-metric { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-6); padding-bottom: var(--space-4); border-bottom: 1px solid var(--hairline); }
 /* 视觉锚点只给主卡：EDH 的 Power Level 是全页最大的元素，先于一切被看见；
    Salt 卡同一行退到常规尺寸，主次立现。评分数字绝不中段换行（"8.35"拆两行）。 */
 .hero-metric strong { font-size: clamp(96px, 9vw, 136px); line-height: .86; letter-spacing: -.06em; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -444,8 +504,10 @@ html { overflow-x: clip; }
 .bracket-value { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-5) var(--space-2) 0; }
 .bracket-value > div { min-width: 0; }
 .bracket-value + .bracket-value { border-left: 1px solid var(--hairline); padding-left: var(--space-5); padding-right: 0; }
-.bracket-number { display: grid; place-items: center; flex: 0 0 44px; height: 44px; color: #10120d; background: var(--ok); font-size: 26px; font-weight: 850; border-radius: 50%; }
-.edh-card .bracket-number { background: var(--blue); }
+/* Bracket 档位徽：实心圆退出（Material stepper 感），描边圆 + 墨色数字，
+   色只留在描边上当数据语义 */
+.bracket-number { display: grid; place-items: center; flex: 0 0 44px; height: 44px; color: var(--ink); background: transparent; border: 1.5px solid var(--ok); font-size: 22px; font-weight: 800; border-radius: 50%; font-variant-numeric: tabular-nums; }
+.edh-card .bracket-number { border-color: var(--blue); }
 .bracket-value strong { display: block; font-size: 15px; }
 .bracket-value small { display: block; margin-top: var(--space-1); color: var(--muted); font-size: var(--text-sm); line-height: 1.4; }
 /* 窄屏 + textZoom 放大时 "Bracket" 一词放不进半宽卡片：改为上下堆叠。 */
@@ -486,9 +548,10 @@ html { overflow-x: clip; }
 /* 说明行排到箭头后面（order: 1）：容器是 wrap 的 flex，不调顺序的话箭头
    被占满整行的说明挤到第三行，孤零零挂在标题块下面 */
 .suggestion-heading small { flex-basis: 100%; display: block; order: 1; margin-top: var(--space-1); color: var(--muted); font-size: var(--text-xs); }
-.suggestion-heading-chevron { display: inline-block; margin-left: auto; color: var(--muted); font-size: var(--text-sm); transition: transform .15s; }
+/* 建议组的折叠箭头统一到宪法 ▶ 规格：closed 朝右，展开转 90° 朝下 */
+.suggestion-heading-chevron { display: inline-block; margin-left: auto; color: var(--muted); font-size: var(--text-sm); line-height: 1; transform: rotate(90deg); transition: transform .15s; }
 .suggestion-group.is-collapsed .suggestion-heading { margin-bottom: 0; }
-.suggestion-group.is-collapsed .suggestion-heading-chevron { transform: rotate(-90deg); }
+.suggestion-group.is-collapsed .suggestion-heading-chevron { transform: none; }
 .suggestion-group.is-collapsed .suggestion-body { display: none; }
 .suggestion-list { border: 0; }
 .suggestion-item { padding: var(--space-4) var(--space-1); background: transparent; }
@@ -524,7 +587,7 @@ html { overflow-x: clip; }
 .manabase-formula { margin: var(--space-4) 0 var(--space-5); color: var(--muted); font-size: var(--text-sm); }
 .manabase-formula strong { color: var(--ink); }
 .manabase-colors-heading { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin: var(--space-6) 0 var(--space-3); }
-.manabase-colors-heading span { font: 700 12px var(--font-ui); letter-spacing: .08em; color: var(--blue); }
+.manabase-colors-heading span { font: 700 12px var(--font-ui); letter-spacing: .08em; color: var(--muted); }
 .manabase-colors-heading small { color: var(--muted); font-size: var(--text-xs); }
 .manabase-color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 28px; }
 .manabase-color { padding: var(--space-4) 20px var(--space-1) 0; border-top: 1px solid var(--hairline); }
@@ -537,14 +600,14 @@ html { overflow-x: clip; }
 .manabase-color-head strong { color: var(--ink); }
 .manabase-color-bar { height: 6px; background: #30342d; overflow: hidden; }
 :root.light-mode .manabase-color-bar { background: #c3beaf; }
-.manabase-color-bar i { display: block; height: 100%; background: var(--blue); }
+.manabase-color-bar i { display: block; height: 100%; background: var(--muted); }
 .manabase-color.short .manabase-color-bar i { background: var(--orange); }
 .manabase-color.adequate .manabase-color-bar i { background: var(--ok); }
 .manabase-color-meta { margin-top: var(--space-2); color: var(--muted); font-size: var(--text-xs); line-height: 1.4; }
 .manabase-color.short .manabase-color-meta { color: #ffc0b5; }
 :root.light-mode .manabase-color.short .manabase-color-meta { color: #d9351c; }
 .manabase-table-heading { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin: 20px 0 var(--space-3); }
-.manabase-table-heading span { font: 700 12px var(--font-ui); letter-spacing: .08em; color: var(--blue); }
+.manabase-table-heading span { font: 700 12px var(--font-ui); letter-spacing: .08em; color: var(--muted); }
 .manabase-table-heading small { color: var(--muted); font-size: var(--text-xs); }
 /* 比例条的填充是真实的 <i> 子元素：rAF 那一遍按像素定宽才有过渡可播
    （有些内嵌渲染器会丢掉内联百分比宽度） */
@@ -604,15 +667,15 @@ html { overflow-x: clip; }
    sit above the curve. */
 .manabase-curve-track { position: relative; width: 100%; max-width: 44px; height: 96px; overflow: visible; }
 .manabase-curve-track > i { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); display: block; height: 0; transition: height .6s cubic-bezier(.22, .8, .3, 1); }
-.manabase-curve-track > i:not(.is-permanent) { width: 100%; background: color-mix(in srgb, var(--blue) 45%, transparent); }
-.manabase-curve-track > i.is-permanent { width: 42%; background: var(--blue); }
+.manabase-curve-track > i:not(.is-permanent) { width: 100%; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.manabase-curve-track > i.is-permanent { width: 42%; background: var(--accent); }
 .manabase-curve-label { margin-top: var(--space-1); color: var(--muted); font-size: var(--text-sm); }
 .manabase-curve-count { margin-top: var(--space-1); color: var(--ink); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .manabase-curve-legend { display: flex; gap: var(--space-4); margin: var(--space-3) 0 var(--space-2); font-size: var(--text-xs); color: var(--muted); }
 .manabase-legend-item { display: inline-flex; align-items: center; gap: var(--space-2); }
 .manabase-legend-item i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; }
-.manabase-legend-item.is-permanent i { background: var(--blue); }
-.manabase-legend-item.is-all i { background: color-mix(in srgb, var(--blue) 45%, transparent); }
+.manabase-legend-item.is-permanent i { background: var(--accent); }
+.manabase-legend-item.is-all i { background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .manabase-curve-hint { margin: 0 0 var(--space-1); font-size: var(--text-sm); color: var(--muted); }
 .manabase-stats { display: flex; flex-wrap: wrap; gap: var(--space-2) 20px; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--hairline); font-size: var(--text-sm); color: var(--muted); }
 .manabase-stats strong { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -620,20 +683,26 @@ html { overflow-x: clip; }
 .manabase-stat small { color: var(--muted); font-size: 11px; }
 .decklist-filter-note { margin: var(--space-3) 0 0; padding: var(--space-1) 0 var(--space-1) var(--space-3); border-left: 2px solid var(--line); color: var(--ink); font-size: var(--text-sm); }
 
-/* 单卡权值散点（第三栏）：纯 SVG 点图，按牌类着色，蓝虚线为均值参考。 */
+/* 单卡权值散点（第三栏）：纯 SVG 点图，双色印刷——点是墨灰，超均值的牌用
+   牌组色点亮、显著拖后腿的用警示橙（数据语义：牌组自己的信号，非 chrome 上彩），
+   均值参考线退成墨色发丝虚线。 */
 .impact-chart { padding: var(--space-2) 0 0; }
 .impact-chart svg { width: 100%; height: auto; display: block; }
 .impact-hint { margin: var(--space-3) var(--space-1) 0; font-size: var(--text-sm); color: var(--muted); }
 .impact-grid { stroke: var(--hairline); stroke-width: 1; }
 .impact-tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .impact-axis { fill: var(--muted); font-size: 11px; letter-spacing: .06em; }
-.impact-avg { stroke: var(--blue); stroke-width: 1.5; stroke-dasharray: 5 5; opacity: .55; }
-.impact-avg-label { fill: var(--blue); font-size: 11px; font-weight: 700; }
-.impact-dot circle { transition: opacity .12s ease, stroke-width .12s ease; }
+.impact-avg { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 5; opacity: .55; }
+.impact-avg-label { fill: var(--muted); font-size: 11px; font-weight: 700; }
+.impact-dot circle { fill: var(--muted); transition: opacity .12s ease, stroke-width .12s ease; }
+.impact-dot.is-over circle { fill: var(--accent); }
+.impact-dot.is-under circle { fill: var(--orange); }
 .impact-dot:hover circle { opacity: 1; stroke: var(--ink); stroke-width: 1.5; }
 .impact-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); padding: 0 var(--space-2); }
 .impact-legend-item { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-xs); }
-.impact-legend-item i { width: 10px; height: 10px; border-radius: 50%; }
+.impact-legend-item i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.impact-legend-item.is-over i { background: var(--accent); }
+.impact-legend-item.is-under i { background: var(--orange); }
 .decklist-filter-empty { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); }
 .construction-group { margin-bottom: 0; }
 #construction-metrics .construction-group:last-child { margin-bottom: 0; }
@@ -700,15 +769,17 @@ html { overflow-x: clip; }
   display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-4);
 }
 .section-heading h2, .builder-head h2, .deck-pane-head h2 { font-family: var(--font-display); font-size: 32px; letter-spacing: -.03em; }
+/* 栏目 running head：英文全大写与幽灵序号并置成刊物的栏目标记 */
+.section-heading h2 { text-transform: uppercase; letter-spacing: -.01em; }
 .section-note::before, .panel-heading p::before { content: "—\00a0"; color: var(--muted); }
 .section-note:empty::before, .panel-heading p:empty::before { content: none; }
 .section-note:empty { display: none; }
 /* 版面级标题走 display 字体，与面板标题拉开层级——开放版面靠字阶分组。 */
 
 .section-heading.toggleable { cursor: pointer; }
-/* 收起/展开钮叠在幽灵序号的中心：序号是版面锚点，钮是它的操作件，
-   两者合成一个「刊号锁扣」——紧凑且有质感 */
-.section-heading .section-heading-toggle { position: absolute; right: 30px; bottom: 18px; border: 0; background: transparent; color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .06em; cursor: pointer; }
+/* 收起/展开钮叠在幽灵序号的中心：序号是版面锚点，钮是它的操作件——
+   钮垫一层纸色把序号「冲压」出一个锁扣位，叠压读作刻意而非穿模 */
+.section-heading .section-heading-toggle { position: absolute; right: 24px; bottom: 16px; padding: var(--space-1) var(--space-2); border: 1px solid var(--line); background: var(--paper); color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .06em; cursor: pointer; }
 .section-heading .section-heading-toggle:hover { color: var(--ink); }
 .section-heading .section-heading-toggle::after { content: " ▾"; transition: transform .15s; }
 .catalog-section.is-collapsed .section-heading { margin-bottom: 0; }
@@ -729,9 +800,9 @@ html { overflow-x: clip; }
 .recommendation-group-heading .section-heading-toggle:hover { color: var(--ink); }
 .recommendation-group.is-collapsed .recommendation-row { display: none; }
 .recommendation-group.is-collapsed .recommendation-group-heading { margin-bottom: 0; }
-.recommendation-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; padding: 20px 0 var(--space-2); border-top: 1px solid var(--hairline); }
-@media (max-width: 900px) { .recommendation-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .recommendation-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 推荐卡瓦铺满整排：几张卡就摊成几列（auto-fit 收掉空轨），像图录一样
+   卡图占满版面宽度——大图即信息，行尾不再留死区 */
+.recommendation-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; padding: 20px 0 var(--space-2); border-top: 1px solid var(--hairline); }
 .recommendation-card { min-width: 0; }
 /* 卡名固定两行高度：一张名的卡不留白，左右两张的指标与按钮会错位 */
 .recommendation-card .mtg-card-face > strong { min-height: calc(2.7em + 20px); }
@@ -746,7 +817,9 @@ html { overflow-x: clip; }
 .recommendation-fills strong { color: var(--ok); font-size: var(--text-xs); }
 .recommendation-fills span { color: var(--muted); font-size: var(--text-xs); line-height: 1.4; }
 .recommendation-card > p { color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
-.recommendation-card > a { color: var(--blue); font-size: var(--text-xs); text-decoration: none; }
+/* 详情链接回到墨色下划线（--blue 留给 EDH/Combo 数据徽章） */
+.recommendation-card > a { color: var(--ink); font-size: var(--text-xs); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); transition: color .15s, text-decoration-color .15s; }
+.recommendation-card > a:hover { color: var(--accent); text-decoration-color: var(--accent); }
 
 /* 推荐区视图切换 Tab：缺口词条（按构筑指标分桶）｜ EDHREC 类别（原生分组）。
    激活态沿用酸绿；缺口桶标题也用酸绿，与推荐主题呼应。 */
@@ -1153,7 +1226,6 @@ html { overflow-x: clip; }
   #construction-metrics { grid-template-columns: minmax(0, 1fr); }
   .manabase-color-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .manabase-curve-grid { grid-template-columns: minmax(0, 1fr); }
-  .recommendation-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container results (max-width: 720px) {
   .result-grid { grid-template-columns: 1fr; gap: 44px; }
@@ -1181,7 +1253,6 @@ html { overflow-x: clip; }
 }
 @container results (max-width: 560px) {
   .hero-metric strong { font-size: 44px; }
-  .recommendation-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .section-heading { padding-right: 0; }
   .section-heading::after { display: none; }
   .section-heading .section-heading-toggle { position: static; margin-left: auto; }
@@ -1247,9 +1318,6 @@ html { overflow-x: clip; }
 :root.light-mode .editor-version { background: var(--surface); }
 :root.light-mode .card-edit-controls button { background: transparent; }
 :root.light-mode .provider-error { color: #d9351c; }
-/* 亮色下 --blue 太浅，压不住小号加粗标签：法力区蓝色小标题/悬停弹层标题用深蓝 */
-:root.light-mode .manabase-colors-heading span,
-:root.light-mode .manabase-table-heading span { color: #2f6cb3; }
 
 /* 常驻汇总：桌面（≥721px）是吸顶导航的第二行（#deck-summary-nav），首屏评分
    滚出视口后出现；窄屏退回底部薄条（#deck-summary-bar），拇指够得着。两份
@@ -1301,15 +1369,19 @@ html { overflow-x: clip; }
 .editor-compare-result th { text-align: left; font-weight: 600; }
 .editor-compare-result th small { display: block; margin-top: 0px; color: var(--muted); font-size: 11px; font-weight: 400; }
 
-/* 推荐卡「直接加入构筑」：加入完成态 */
+/* 推荐卡「直接加入构筑」：与牌表侧栏 +/− 同一 affordance 密度的窄条——
+   虚线 = 「尚未入表」的邀请语义（与缺一张组合的虚线外框同一语言）；
+   悬停转实线，加入成功后保持实线 + 语义绿 */
 .recommend-add {
   width: 100%;
+  min-height: 36px;
   margin-top: var(--space-2);
-  /* 虚线 = 推荐卡「尚未入表」的邀请语义（与缺一张组合的虚线外框同一语言）；
-     悬停转实线，加入成功后保持实线 + 语义绿 */
-  border-style: dashed;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
-.recommend-add:hover { border-style: solid; }
+.recommend-add:hover { border-style: solid; border-color: var(--accent); color: var(--ink); background: transparent; }
 .recommend-add.added { border-color: var(--ok); color: var(--ok); opacity: .85; cursor: default; }
 
 

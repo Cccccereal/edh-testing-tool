@@ -1461,13 +1461,16 @@ themeToggle.addEventListener('click', () => {
   try { localStorage.setItem('theme', isLight ? 'light' : 'dark'); } catch { /* 存储不可用就只在本次会话生效 */ }
 });
 
-// Load saved theme preference
+// Load saved theme preference：默认纸面（印刷概念），head 的内联脚本已先上
+// light-mode；只有显式存过 'dark' 才回到暗色
 try {
-  if (localStorage.getItem('theme') === 'light') {
-    document.documentElement.classList.add('light-mode');
+  if (localStorage.getItem('theme') === 'dark') {
+    document.documentElement.classList.remove('light-mode');
+    themeToggle.textContent = '暗色';
+  } else {
     themeToggle.textContent = '亮色';
   }
-} catch { /* 存储不可用就保持默认暗色 */ }
+} catch { themeToggle.textContent = '亮色'; }
 
 // --- 牌表侧栏（宽屏右栏 / 窄屏整页） -------------------------------------------
 // 宽屏（≥1200px）：牌表是结果右侧的常驻栏，文档流的一部分——不遮内容、不锁
@@ -1693,9 +1696,12 @@ function renderDeckCovers(commanders) {
     const card = item.card || {};
     const image = proxiedImage(card.image_normal || card.image_small || '');
     if (!image) return `<div class="deck-cover-art" aria-hidden="true"></div>`;
+    // 报头用纯画框裁切（art_crop ≈1024px 画心）：normal 是整张卡，拉伸到全宽
+    // 会糊；少数卡没有 art_crop，加载失败退回整卡图（CSS 的裁切位与蒙版兜底）。
     // 横幅是首屏主角，不 lazy：lazy 会与结果区的 content-visibility:auto 相互干扰，
     // 浏览器可能一直不触发加载（实测 20s 都不加载）
-    return `<div class="deck-cover-art"><img src="${escapeHTML(image)}" alt=""></div>`;
+    const artCrop = image.replace('/normal/', '/art_crop/');
+    return `<div class="deck-cover-art"><img src="${escapeHTML(artCrop)}" alt="" onerror="this.onerror=null;this.src='${escapeHTML(image)}'"></div>`;
   }).join('');
 }
 
@@ -2216,6 +2222,15 @@ document.querySelectorAll('[data-summary-top]').forEach((button) => {
 });
 
 function renderDeckHeader(commanders, payload) {
+  // 报头带：刊号行 = 张数 + 分析日期（本机时钟），像期刊的期号一样标注这一期
+  const reportHead = document.querySelector('.deck-report-head');
+  const issue = document.querySelector('#deck-issue');
+  if (reportHead && issue) {
+    const now = new Date();
+    const stamp = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
+    issue.textContent = `${payload.deck.card_count || 100} CARDS · ${stamp}`;
+    reportHead.hidden = false;
+  }
   renderDeckCovers(commanders);
   const colors = deckColorIdentity(commanders);
   applyDeckAccent(colors);
@@ -2259,6 +2274,7 @@ function render(payload) {
   renderManaValueDrill(); // 曲线旁的下钻面板读的是这份牌表
   currentDeckText = payload.canonical_decklist || buildDeckText(currentDeckCards);
   renderHealth(payload.health);
+  renderVerdict(payload);
   renderDeckHeader((payload.deck_cards || []).filter((item) => item.commander), payload);
   deckIdeas = { keywords: payload.recommendation_keywords || [], commander: (payload.deck.commanders || [])[0] || '' };
   renderDeckIdeaLine();
@@ -2307,6 +2323,48 @@ function renderHealth(health) {
     <span class="health-badge ${gradeClass}">${Number(health.score) || 0}</span>
     ${tip}
   </span>`;
+}
+
+// 导语判词：把散在各区块里的结论拼成一句话（印刷报告的 standfirst）——
+// Bracket 走向、最大的构筑缺口、法术力供给。数据缺失的子句整段跳过，
+// 一个子句都凑不出来时整块隐藏。只做陈述，不打分不评价。
+/** @param {Analysis} payload */
+function renderVerdict(payload) {
+  const host = document.querySelector('#verdict');
+  const text = document.querySelector('#verdict-text');
+  if (!host || !text) return;
+  const clauses = [];
+  const edh = payload.results?.edhpowerlevel;
+  if (edh?.status === 'success' && edh.metrics
+    && edh.metrics.rules_bracket !== undefined && edh.metrics.evaluated_bracket !== undefined) {
+    clauses.push(`Bracket <strong>${formatNumber(edh.metrics.rules_bracket, 0)} → ${formatNumber(edh.metrics.evaluated_bracket, 0)}</strong>`);
+  }
+  const metrics = Array.isArray(payload.construction_report?.metrics) ? payload.construction_report.metrics : [];
+  const gaps = metrics
+    .filter((metric) => Number(metric.gap) > 0)
+    .sort((a, b) => Number(b.gap) - Number(a.gap))
+    .slice(0, 2);
+  if (gaps.length) {
+    clauses.push(gaps.map((metric) => `<strong>${escapeHTML(metric.label)}</strong>还差 ${metric.gap} 张`).join('、'));
+  } else if (metrics.length) {
+    clauses.push('六类构筑件全部达标');
+  }
+  const mb = payload.manabase;
+  if (mb && Number.isFinite(Number(mb.land_delta))) {
+    const delta = Number(mb.land_delta);
+    const landWord = delta >= -1 ? '地数达标' : delta >= -2 ? '地数接近目标' : '地数不足';
+    const findings = Array.isArray(mb.color_findings) ? mb.color_findings : [];
+    const shortColors = findings
+      .filter((finding) => Number(finding.required_sources) - Number(finding.actual_sources) > 0).length;
+    const colorWord = findings.length ? (shortColors ? `${shortColors} 色来源吃紧` : '颜色来源齐') : '';
+    clauses.push(`法术力${[landWord, colorWord].filter(Boolean).join('、')}`);
+  }
+  if (!clauses.length) {
+    host.hidden = true;
+    return;
+  }
+  text.innerHTML = `${clauses.join('；')}。`;
+  host.hidden = false;
 }
 
 /** @param {ManabaseReport} manabase */
@@ -2369,17 +2427,18 @@ function renderManabase(manabase) {
       return `<div class="manabase-color-col${count > 0 ? '' : ' is-absent'}" data-color="${color}">
         <span class="mana-symbol">${manaSymbolFor(color)}</span>
         <strong class="manabase-color-share">${count > 0 ? `${shareAll}%` : '—'}</strong>
-        <span class="manabase-color-caption">占全部符号</span>
         <div class="manabase-pip-tracks">
-          <div class="manabase-pip-track"><i data-pct="${shareAll}" title="全部符号 ${count}"></i></div>
-          <div class="manabase-pip-track is-land"><i data-pct="${shareLand}" title="地牌符号 ${landCount}"></i></div>
+          <div class="manabase-pip-track"><i data-pct="${shareAll}" title="占全部符号 ${shareAll}%（共 ${count} 个）"></i></div>
+          <div class="manabase-pip-track is-land"><i data-pct="${shareLand}" title="占地牌符号 ${shareLand}%（共 ${landCount} 个）"></i></div>
         </div>
-        <span class="manabase-color-caption">${colorless ? '<span>无地牌符号</span>' : `<b>${shareLand}%</b><span>占地牌符号</span>`}</span>
+        <span class="manabase-color-caption">${colorless ? '无地牌符号' : `<b>${shareLand}%</b>`}</span>
       </div>`;
     }).join('');
-    // 无色：地牌产出的无色法力不算「彩色符号」，只有占全部符号的比例有意义
+    // 无色：地牌产出的无色法力不算「彩色符号」，只有占全部符号的比例有意义。
+    // 两行比例条的口径以「轴标注」形式在表头出现一次（不逐列重复、也不只是
+    // 悬停提示——印刷图表的轴只标一次，但必须标）
     composition = `
-      <div class="manabase-table-heading"><span>法术力生产</span></div>
+      <div class="manabase-table-heading"><span>法术力生产</span><small>实条：全部符号 · 细条：地牌符号</small></div>
       <div class="manabase-color-cols">${columns}</div>`;
   }
 
@@ -2425,7 +2484,7 @@ function renderManabase(manabase) {
             <span class="manabase-legend-item is-permanent"><i></i>永久物</span>
             <span class="manabase-legend-item is-all"><i></i>全部法术</span>
           </div>
-          <p class="manabase-curve-hint">统计非地牌（含主将与加速物）；点击柱子查看该费用的牌</p>
+          <p class="manabase-curve-hint">点击柱子，看这一档的牌（统计非地牌）</p>
           <div class="manabase-curve">${rows}</div>
           ${statsKnown ? `<div class="manabase-stats">${statsHTML}</div>` : ''}
         </div>
@@ -2582,26 +2641,16 @@ function comboCategoryBadge(combo) {
 }
 
 // --- 单卡权值散点（原站 "Impact and CMC by Card" 的本地部署） ------------------
-// 每张牌一个点：横轴法术力值、纵轴冲击贡献（含份数），按牌类着色，蓝色虚线
-// 是均值 CMC 与均值单卡权值。纯 SVG 无依赖；hover 走全局卡牌预览（与牌表
-// 按（小写全名/正面名）联表取卡图与规则文本）。
-const IMPACT_TYPE_COLORS = [
-  ['Creature', '#e0674f'],
-  ['Artifact', '#c9b891'],
-  ['Enchantment', '#7fb06d'],
-  ['Instant', '#6db7e3'],
-  ['Sorcery', '#5d8fd6'],
-  ['Planeswalker', '#e59ec9'],
-  ['Battle', '#a88fe0'],
-  ['Land', '#9aa7b8'],
-];
-
-function impactTypeColor(point) {
-  const type = String(point.type_line || '').toLowerCase();
-  for (const [key, color] of IMPACT_TYPE_COLORS) {
-    if (type.includes(key.toLowerCase())) return color;
-  }
-  return '#a7a59e';
+// 每张牌一个点：横轴法术力值、纵轴冲击贡献（含份数）。双色印刷——点是墨灰，
+// 超均值的牌（单份权值 ≥ 均值）用牌组色点亮（这是牌组自己的信号，数据语义而非
+// chrome 上彩），显著低于均值一半的非地牌用警示橙标出拖后腿；地是基线（单份
+// 口径下齐落底部 2.0），不参与强调。虚线是均值 CMC 与均值单卡权值。纯 SVG 无
+// 依赖；hover 走全局卡牌预览（与牌表按（小写全名/正面名）联表取卡图与规则文本）。
+function impactEmphasis(point, perCopy, avgImpact) {
+  if (point.is_land) return '';
+  if (perCopy >= avgImpact) return ' is-over';
+  if (perCopy < avgImpact * 0.5) return ' is-under';
+  return '';
 }
 
 function renderCardImpacts(points, deckCards) {
@@ -2654,11 +2703,16 @@ function renderCardImpacts(points, deckCards) {
   };
 
   const parts = [];
-  for (let i = 0; i <= 4; i++) {
-    const v = (yMax / 4) * i;
+  // 刻度取整：从 yMax 推一个整数步长（印刷图表不印 4.8/9.6 这类自动刻度），
+  // 网格线与刻度只落在整步长上
+  const tickStep = [0.5, 1, 2, 2.5, 4, 5, 8, 10, 20, 25, 50].find((step) => yMax / step <= 4.5)
+    || Math.ceil(yMax / 4);
+  const tickCount = Math.floor(yMax / tickStep);
+  for (let i = 0; i <= tickCount; i++) {
+    const v = tickStep * i;
     const yy = y(v);
     parts.push(`<line x1="${L}" y1="${yy.toFixed(1)}" x2="${W - R}" y2="${yy.toFixed(1)}" class="impact-grid"/>`);
-    parts.push(`<text x="${L - 8}" y="${(yy + 4).toFixed(1)}" text-anchor="end" class="impact-tick">${v.toFixed(v < 10 ? 1 : 0)}</text>`);
+    parts.push(`<text x="${L - 8}" y="${(yy + 4).toFixed(1)}" text-anchor="end" class="impact-tick">${tickStep < 1 ? v.toFixed(1) : Math.round(v)}</text>`);
   }
   for (let cmc = 0; cmc <= xMax; cmc++) {
     parts.push(`<text x="${x(cmc).toFixed(1)}" y="${H - B + 20}" text-anchor="middle" class="impact-tick">${cmc}</text>`);
@@ -2679,16 +2733,16 @@ function renderCardImpacts(points, deckCards) {
     const previewSrc = cardPreviewImage(card) || '';
     const cardText = previewTextFor(card);
     const label = `${point.name}${qty > 1 ? ` ×${qty}` : ''} — 权值 ${formatNumber(perCopy, 1)}/份${qty > 1 ? `（合计 ${formatNumber(totalImpact, 1)}）` : ''} @ ${point.cmc} 费`;
-    parts.push(`<g class="impact-dot" data-preview-src="${escapeHTML(previewSrc)}" data-preview-name="${escapeHTML(point.name)}" data-card-text="${escapeHTML(cardText)}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${radius}" fill="${impactTypeColor(point)}" opacity=".92"><title>${escapeHTML(label)}</title></circle></g>`);
+    const emphasis = impactEmphasis(point, perCopy, avgImpact);
+    parts.push(`<g class="impact-dot${emphasis}" data-preview-src="${escapeHTML(previewSrc)}" data-preview-name="${escapeHTML(point.name)}" data-card-text="${escapeHTML(cardText)}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${radius}" opacity=".92"><title>${escapeHTML(label)}</title></circle></g>`);
   }
   parts.push(`<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" class="impact-axis">法术力值 →</text>`);
   parts.push(`<text x="14" y="${(T + H - B) / 2}" text-anchor="middle" class="impact-axis" transform="rotate(-90 14 ${(T + H - B) / 2})">权值 ↑</text>`);
 
-  // 图例只列这套牌里实际出现的牌类。
-  const present = new Set(points.map(impactTypeColor));
-  const legend = IMPACT_TYPE_COLORS.filter(([, color]) => present.has(color))
-    .map(([label, color]) => `<span class="impact-legend-item"><i style="background:${color}"></i>${label}</span>`)
-    .join('');
+  // 图例只讲强调语义（牌类不再着色）：彩点=超均值，橙点=拖后腿，其余为墨灰。
+  const legend = `
+    <span class="impact-legend-item is-over"><i></i>超均值</span>
+    <span class="impact-legend-item is-under"><i></i>拖后腿</span>`;
 
   container.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="单卡权值散点图：横轴法术力值，纵轴单份权值">${parts.join('')}</svg>
@@ -3013,7 +3067,7 @@ function renderManaValueDrill() {
   const count = (list) => list.reduce((sum, item) => sum + (item.quantity || 1), 0);
   const groups = deckGroupsOf(items);
   host.innerHTML = `
-    <div class="manabase-table-heading"><span>法术力值 ${mv ?? '—'} 的牌</span><small>${count(items)} 张 · ${curveSelectedMv === null ? '张数最多的一档，点柱子切换' : '再点一次柱子取消'}</small></div>
+    <div class="manabase-table-heading"><span>法术力值 ${mv ?? '—'} 的牌</span><small>${count(items)} 张${curveSelectedMv === null ? '' : ' · 再点柱子取消'}</small></div>
     ${groups.length ? `<div class="manabase-drill-list scroll-shadow">${groups.map((group) => `
       <section class="mana-value-group">
         <h4>${group.label}<span>${count(group.items)}</span></h4>
@@ -3943,7 +3997,7 @@ function renderSuggestions(suggestions) {
     return `
       <section class="suggestion-group suggestion-${key.replace('_', '-')}${collapsed ? ' is-collapsed' : ''}" data-suggestion-group="${key}">
         <button type="button" class="suggestion-heading" data-suggestion-toggle aria-expanded="${!collapsed}">
-          <strong>${title}</strong><small>${description}</small><span class="suggestion-heading-chevron">▾</span>
+          <strong>${title}</strong><small>${description}</small><span class="suggestion-heading-chevron">▶</span>
         </button>
         <div class="suggestion-body${collapsed ? '' : ''}">
           <div class="suggestion-list">${rows}</div>
@@ -3985,15 +4039,16 @@ function renderBrackets(metrics) {
   const rules = metrics.rules_bracket;
   const evaluated = metrics.evaluated_bracket;
   if (rules === undefined && evaluated === undefined) return '';
+  // 口径说明退到悬停提示：印刷赛果表里同一行不重复印两遍解释
   return `
     <div class="bracket-pair">
       <div class="bracket-value">
-        <span class="bracket-number">${formatNumber(rules, 0)}</span>
-        <div><strong>规则 Bracket</strong><small>按官方卡牌限制得到的最低档位</small></div>
+        <span class="bracket-number" title="按官方卡牌限制得到的最低档位">${formatNumber(rules, 0)}</span>
+        <div><strong title="按官方卡牌限制得到的最低档位">规则 Bracket</strong></div>
       </div>
       <div class="bracket-value evaluated">
-        <span class="bracket-number">${formatNumber(evaluated, 0)}</span>
-        <div><strong>评估 Bracket</strong><small>结合整副牌强度后的建议档位</small></div>
+        <span class="bracket-number" title="结合整副牌强度后的建议档位">${formatNumber(evaluated, 0)}</span>
+        <div><strong title="结合整副牌强度后的建议档位">评估 Bracket</strong></div>
       </div>
     </div>`;
 }

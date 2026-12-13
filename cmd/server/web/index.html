@@ -4,22 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="同时查询 CommanderSalt 与 EDH Power Level 的 Commander 牌组评分">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light dark">
   <title>Commander Power Check</title>
+  <script>
+  /* 默认纸面（印刷概念）：未存过 'dark' 就先上 light-mode，赶在 CSS 首绘之前 */
+  try { if (localStorage.getItem('theme') !== 'dark') document.documentElement.classList.add('light-mode'); }
+  catch (e) { document.documentElement.classList.add('light-mode'); }
+  </script>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=50">
+  <link rel="preload" href="/fonts/powerlevel-text-regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css?v=54">
 
 </head>
 <body>
   <nav id="sticky-nav" class="sticky-nav">
     <div class="sticky-nav-inner">
       <div id="sticky-nav-links" class="sticky-nav-links" hidden>
-        <a href="#results" class="sticky-nav-link">结果</a>
-        <a href="#manabase-section" class="sticky-nav-link">法力基础</a>
-        <a href="#construction-section" class="sticky-nav-link">构筑分析</a>
-        <a href="#impact-section" class="sticky-nav-link">单卡权值</a>
-        <a href="#combo-section" class="sticky-nav-link">Combo</a>
-        <a href="#recommendation-section" class="sticky-nav-link">推荐</a>
+        <a href="#results" class="sticky-nav-link">Report</a>
+        <a href="#manabase-section" class="sticky-nav-link">Manabase</a>
+        <a href="#construction-section" class="sticky-nav-link">Build</a>
+        <a href="#impact-section" class="sticky-nav-link">Impact</a>
+        <a href="#combo-section" class="sticky-nav-link">Combos</a>
+        <a href="#recommendation-section" class="sticky-nav-link">Pickups</a>
         <button type="button" class="sticky-nav-link" data-counter-open>计血器</button>
         <button type="button" class="sticky-nav-link" data-deck-pane-open aria-controls="deck-pane" aria-expanded="false">牌表编辑</button>
       </div>
@@ -43,7 +49,8 @@
   <main class="shell">
     <div id="input-view">
     <header class="hero">
-      <h1>多维度分析，<br><span>一次性掌握</span></h1>
+      <p class="hero-eyebrow">Commander Power Check</p>
+      <h1>Know your<br><span>deck.</span></h1>
     </header>
 
     <section class="search-panel" aria-labelledby="search-title">
@@ -223,6 +230,12 @@
     </section>
 
     <section id="results" class="results" hidden aria-live="polite">
+      <!-- 报头带：刊名小签 + 刊号行（张数 · 分析日期），排在纸面上，
+           主将原画作为「图版」在其下——印刷前页的结构 -->
+      <div class="deck-report-head" hidden>
+        <span class="deck-masthead">Deck Report</span>
+        <span id="deck-issue" class="deck-issue"></span>
+      </div>
       <div class="deck-strip">
         <div class="deck-strip-body">
           <div class="deck-heading-row">
@@ -235,38 +248,45 @@
         </div>
         <div id="deck-covers" class="deck-covers" hidden></div>
       </div>
+      <!-- 导语（standfirst）：一句话判词，由 app.js 按当前 payload 拼装 -->
+      <section id="verdict" class="verdict" hidden>
+        <span class="verdict-eyebrow">The Verdict</span>
+        <p id="verdict-text"></p>
+      </section>
       <div id="warning" class="warning" hidden></div>
+      <!-- 比分横排（box score）：两个 provider 平起平坐，报头粗规线 + 栏下/数字下
+           两道发丝线是印刷赛果表的语法；渲染由 renderProvider 写入 #*-content -->
       <div class="result-grid">
         <article class="result-card edh-card" data-collapsible>
           <button type="button" class="card-topline" data-card-toggle aria-expanded="true"><span>EDH POWER LEVEL</span><span id="edh-status" class="status">等待</span></button>
           <div id="edh-content" class="card-content"></div>
           <a class="provider-link" href="https://edhpowerlevel.com/" target="_blank" rel="noopener noreferrer">
-            前往 EDH Power Level <span aria-hidden="true">↗</span>
+            edhpowerlevel.com <span aria-hidden="true">↗</span>
           </a>
         </article>
       <article class="result-card salt-card" data-collapsible>
           <button type="button" class="card-topline" data-card-toggle aria-expanded="true"><span>COMMANDERSALT</span><span id="salt-status" class="status">等待</span></button>
           <div id="salt-content" class="card-content"></div>
           <a class="provider-link" href="https://www.commandersalt.com/" target="_blank" rel="noopener noreferrer">
-            前往 CommanderSalt <span aria-hidden="true">↗</span>
+            commandersalt.com <span aria-hidden="true">↗</span>
           </a>
         </article>
       </div>
       <section id="manabase-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="manabase-section" aria-expanded="true" role="button" tabindex="0"><h2>法术力基础</h2><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="manabase-section" aria-expanded="true" role="button" tabindex="0"><h2>Manabase</h2><p class="section-note">地张数、法术力曲线与六色供给</p><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="manabase-content" class="manabase-content"></div>
       </section>
       <section id="construction-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="construction-section" aria-expanded="true" role="button" tabindex="0"><h2>构筑概览</h2><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="construction-section" aria-expanded="true" role="button" tabindex="0"><h2>The Build</h2><p class="section-note">六类构筑件的实际数量与目标缺口</p><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="construction-metrics" class="construction-grid"></div>
       </section>
       <section id="impact-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="impact-section" aria-expanded="true" role="button" tabindex="0"><h2>单卡权值</h2><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="impact-section" aria-expanded="true" role="button" tabindex="0"><h2>Card Impact</h2><p class="section-note">每张牌的单份权值与费用分布</p><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="impact-chart" class="impact-chart"></div>
-        <p class="impact-hint">横轴法术力值，纵轴单份权值，虚线为均值；最超值的牌在左上</p>
+        <p class="impact-hint">左上 = 最超值的牌；颜色含义见图例</p>
       </section>
       <section id="combo-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="combo-section" aria-expanded="true" role="button" tabindex="0"><h2>关联卡牌与组合</h2><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="combo-section" aria-expanded="true" role="button" tabindex="0"><h2>Combos</h2><p class="section-note">已成型组合与差一张的补全</p><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="combo-list" class="combo-list"></div>
         <div id="combo-suggestion-block" hidden>
           <div class="combo-suggestion-heading"><h3>差一张就成组合</h3></div>
@@ -274,7 +294,7 @@
         </div>
       </section>
       <section id="recommendation-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="recommendation-section" aria-expanded="true" role="button" tabindex="0"><h2>构筑推荐</h2><p id="recommendation-keywords" class="section-note"></p><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="recommendation-section" aria-expanded="true" role="button" tabindex="0"><h2>Pickups</h2><p id="recommendation-keywords" class="section-note"></p><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="recommendation-tabs" class="recommendation-tabs" hidden role="tablist" aria-label="推荐视图"></div>
         <div id="recommendation-list" class="recommendation-grid"></div>
       </section>
@@ -357,7 +377,7 @@
   <p id="app-version" class="app-version" hidden></p>
   <div id="toast-region" aria-live="polite" aria-label="通知"></div>
   <script src="/config.js?v=4"></script>
-  <script src="/app.js?v=27" defer></script>
+  <script src="/app.js?v=31" defer></script>
   <script>document.querySelector('#editor-versions-close').addEventListener('click', () => { document.querySelector('#editor-versions-panel').hidden = true; });</script>
 </body>
 </html>

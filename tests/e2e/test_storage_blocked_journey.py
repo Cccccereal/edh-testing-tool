@@ -27,9 +27,10 @@ def test_analyze_survives_blocked_storage(page, stubbed_server):
     )
     open_home(page)
 
-    # 落地页能交互：主题切换不炸（记忆写不进去就只在本次会话生效）
+    # 落地页能交互：主题切换不炸（记忆写不进去就只在本次会话生效）。
+    # 默认主题是纸面（light-mode 由 head 内联脚本先上），点一下切到暗色
     page.click("#theme-toggle")
-    expect(page.locator("#theme-toggle")).to_have_text("亮色")
+    expect(page.locator("#theme-toggle")).to_have_text("暗色")
 
     _, payload = submit_analyze(page, url=CANONICAL_URL)
     wait_for_results(page)
