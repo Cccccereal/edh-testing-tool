@@ -261,15 +261,43 @@ html { overflow-x: clip; }
 }
 /* 刊头 eyebrow：站名小签，杂志封面的 masthead 语法（双语法则：显示层英文） */
 .hero-eyebrow { margin: 0 0 var(--space-4); color: var(--muted); font: 700 13px var(--font-ui); letter-spacing: .18em; text-transform: uppercase; }
-/* QUANTA-after 手法：海报级双声部——第一行退成灰（背景句），衬线斜体行放大
-   成主角横扫版心；标题统治首屏，工具退到海报脚下 */
-h1 { margin: 0; font-family: var(--font-display); font-size: clamp(64px, 10.5vw, 152px); line-height: .84; letter-spacing: -.04em; font-weight: 780; text-transform: uppercase; }
-/* 第一行灰退锚左缘、第二行推向版心右缘：对角构图，右上留白被用起来 */
-h1 span { display: block; width: fit-content; }
-h1 .h1-caps { color: var(--muted); }
-/* 「deck.」主角：Georgia 真斜体 1.3 倍于大写行——书写感对冲机械感，
-   一个词的刚柔对比，不需要颜色帮忙；负上边距收紧两行的锁排气口 */
-h1 .h1-italic { font-family: Georgia, "Times New Roman", "Noto Serif SC", serif; font-style: italic; font-weight: 400; font-size: 1.3em; margin-top: -.1em; text-transform: none; letter-spacing: -.02em; color: var(--ink); }
+/* 刊头锁排（照 QUANTA-after 图例，居中版）：第一段 FORGET YOUR STAPLES 黑体
+   大写、浅灰后置（比 muted 更浅一档），一道 EDH 蓝通栏贯穿（线色 = 报告里
+   反复出现的 EDH 数据色，AAB 的 B；出血到视口两缘）；第二段 KNOW YOUR DECK
+   衬线斜体 1.9 倍紧叠其上——白框描边（纸色 keyline，paint-order 垫在填充下）
+   让重叠处融洽：前段允许被后段破坏部分完整度，句尾 deck 用线色收束；标题
+   不带标点。字号走 vw 公式而非 px 下限：nowrap 两行在安卓 textZoom ×1.3
+   （测试改写 px 字号）下也不出框 */
+h1 { position: relative; margin: 0; font-family: var(--font-display); font-size: min(calc((100vw - 72px) / 15.4), 76px); line-height: 1.1; letter-spacing: -.04em; font-weight: 780; text-transform: uppercase; text-align: center; }
+/* 贯穿线挂在 h1 上（宽度 = 版心列，标准出血算式才成立），z1 压在灰字上 */
+h1::before {
+  content: "";
+  position: absolute;
+  top: .5em;
+  left: calc((100% - 100vw) / 2);
+  right: calc((100% - 100vw) / 2);
+  height: .12em;
+  z-index: 1;
+  background: var(--blue);
+}
+/* 只对两段宿主生效：句尾 accent 词是行内元素，不能被块级化（否则 deck 掉行） */
+h1 > span { display: block; white-space: nowrap; }
+.h1-struck { color: color-mix(in srgb, var(--muted) 42%, var(--paper)); }
+.h1-hero {
+  margin: -.34em 0 0;
+  font-family: Georgia, "Times New Roman", "Noto Serif SC", serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.9em;
+  text-transform: none;
+  letter-spacing: -.02em;
+  line-height: 1;
+  /* 白框描边：纸色 keyline 垫在填充下面（paint-order），重叠处前后段融洽分离 */
+  -webkit-text-stroke: .05em var(--paper);
+  paint-order: stroke fill;
+  color: var(--ink);
+}
+.h1-hero .h1-accent { color: var(--blue); }
 /* 输入区自带 1020 版心：与 hero 同宽对齐，右侧留出整块呼吸区。它不成卡——
    页面上只有一种「卡片」，就是牌面本身 */
 .search-panel { max-width: 1020px; }
@@ -1282,8 +1310,6 @@ html { overflow-x: clip; }
   .nav-back-label { display: none; }
   .theme-toggle { padding: var(--space-3) var(--space-3); letter-spacing: 0; }
   .hero { margin-bottom: 40px; }
-  /* 手机标题：海报级字号在 320–400px 内容区的下限 */
-  h1 { font-size: clamp(44px, 12.5vw, 64px); }
   .input-row { grid-template-columns: 1fr; }
   #submit-button { justify-content: space-between; padding: var(--space-4) 20px; border-top: 1px solid #555a50; }
   /* 窄屏两栏上下排：竖分隔线换成段间距 */
