@@ -13,7 +13,7 @@
   </script>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/powerlevel-text-regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=54">
+  <link rel="stylesheet" href="/styles.css?v=55">
 
 </head>
 <body>
@@ -50,7 +50,7 @@
     <div id="input-view">
     <header class="hero">
       <p class="hero-eyebrow">Commander Power Check</p>
-      <h1>Know your<br><span>deck.</span></h1>
+      <h1>Know your<br><span class="h1-italic">deck.</span></h1>
     </header>
 
     <section class="search-panel" aria-labelledby="search-title">
@@ -203,7 +203,7 @@
     </section>
 
     <section id="skeleton" class="results" hidden aria-hidden="true">
-      <div class="deck-strip">
+      <div class="deck-cover">
         <div class="deck-strip-body">
           <div class="skeleton skeleton-heading"></div>
           <div class="skeleton skeleton-text" style="width: 40%;"></div>
@@ -230,13 +230,16 @@
     </section>
 
     <section id="results" class="results" hidden aria-live="polite">
-      <!-- 报头带：刊名小签 + 刊号行（张数 · 分析日期），排在纸面上，
-           主将原画作为「图版」在其下——印刷前页的结构 -->
-      <div class="deck-report-head" hidden>
-        <span class="deck-masthead">Deck Report</span>
-        <span id="deck-issue" class="deck-issue"></span>
-      </div>
-      <div class="deck-strip">
+      <!-- 封面（印刷前页，Meridian-after 结构）：主将原画是满版氛围图版——
+           刊名小签直接压在画上（顶部一层纸纱让页面「印进」纸里），原画上叠
+           极淡横线网屏做蚀刻质感，牌名锚在画脚 -->
+      <div class="deck-cover">
+        <div id="deck-covers" class="deck-covers" hidden></div>
+        <div class="deck-cover-screen" aria-hidden="true"></div>
+        <div class="deck-report-head" hidden>
+          <span class="deck-masthead">Deck Report</span>
+          <span id="deck-issue" class="deck-issue"></span>
+        </div>
         <div class="deck-strip-body">
           <div class="deck-heading-row">
             <h2 id="deck-name">—</h2>
@@ -246,7 +249,6 @@
           <p id="deck-meta">—</p>
           <p id="deck-score-note" class="deck-score-note" hidden></p>
         </div>
-        <div id="deck-covers" class="deck-covers" hidden></div>
       </div>
       <!-- 导语（standfirst）：一句话判词，由 app.js 按当前 payload 拼装 -->
       <section id="verdict" class="verdict" hidden>

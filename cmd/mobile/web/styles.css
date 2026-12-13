@@ -124,7 +124,7 @@ input, textarea { caret-color: var(--accent); }
 /* 「读」的文字（宋体）：判词、建议、题注、说明、卡牌叙述——页面里供阅读的散文。
    控件、标签、数字、导航仍走黑体系（--font-body/--font-ui）。字族分工见宪法
    双语法则一节；新增长文本先问该不该进这一组 */
-.verdict p, .section-note, .panel-heading p, .deck-strip p,
+.verdict p, .section-note, .panel-heading p, .deck-cover p,
 .impact-hint, .manabase-curve-hint, .manabase-formula, .manabase-color-meta,
 .construction-hint, .construction-metric > p, .construction-metric li span,
 .suggestions-summary, .suggestion-item p, .suggestion-heading small,
@@ -265,12 +265,15 @@ h1 { margin: 0; font-family: var(--font-display); font-size: clamp(56px, 8vw, 10
 /* 第二行推向版心右缘：与第一行错位成对角构图，右上留白被用起来，
    页面不再「左边一坨、右边全空」 */
 h1 span { display: block; margin-left: auto; width: fit-content; color: var(--muted); }
+/* 「deck.」双声部（QUANTA 的 grotesk caps + italic serif 手法）：衬线斜体
+   的书写感对冲黑体大写的机械感——一个词的刚柔对比，不需要颜色帮忙 */
+h1 .h1-italic { font-family: Georgia, "Times New Roman", "Noto Serif SC", serif; font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.02em; color: var(--ink); }
 /* 输入区自带 1020 版心：与 hero 同宽对齐，右侧留出整块呼吸区。它不成卡——
    页面上只有一种「卡片」，就是牌面本身 */
 .search-panel { max-width: 1020px; }
 .panel-heading { margin-bottom: var(--space-4); }
 h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; font-weight: 700; }
-.panel-heading p, .deck-strip p { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--text-md); }
+.panel-heading p, .deck-cover p { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--text-md); }
 /* Deck-health score badge: sits inline next to the deck name, colored by the
    underlying grade band. Only the 0-100 score is shown — letters would read
    like Commander bracket terminology, so the numeral carries the meaning. */
@@ -358,44 +361,59 @@ input:focus { box-shadow: inset 0 0 0 2px var(--accent); outline: 2px solid var(
    响应式断点按容器宽走（@container results …）；手机上容器≈视口，两套断点
    算出同一结果。不支持容器查询的旧内核停在宽布局，与组牌器同预设 */
 #results { container: results / inline-size; }
-/* 结果页报头：左边标题区、右边一段主将原画，直接排在页面上，不成卡。原画是从
-   整张卡图上裁下来的画框——标准边框（normal 尺寸 488×680）上画框实测为
-   x 32..452、y 76..380，即宽 420、高 304 */
-.deck-strip {
+/* 封面（印刷前页，Meridian-after 结构）：原画是满版氛围图版——报头带直接压
+   在画上，顶部纸纱把页面「印进」纸里（纸→透明），画脚纸纱托住牌名对比度，
+   原画上叠一道极淡横线网屏做蚀刻版画质感。网屏与纱层是内容图像的图版工艺，
+   不是 chrome 装饰（宪法「图版工艺」条） */
+.deck-cover {
   position: relative;
   display: grid;
-  min-height: 280px;
-  align-content: end;
-  /* 通栏出血：横幅左右顶满视口（Moxfield 的牌组头结构） */
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 440px;
+  /* 通栏出血：封面左右顶满视口 */
   margin: 0 calc(50% - 50vw);
 }
-.deck-strip-body { position: relative; z-index: 1; display: grid; align-content: end; gap: var(--space-2); min-width: 0; padding: 116px 0 var(--space-3); }
-.deck-strip h2 { font-size: clamp(30px, 4vw, 52px); font-family: var(--font-display); letter-spacing: -.03em; }
-/* 报头带（印刷前页）：2px 墨线起笔、发丝线收底，刊名小签在纸面上，
-   刊号行（张数 · 分析日期）贴右——「这是一期关于这副牌的报告」 */
+/* 两层纸纱（::after 树序最后，天然盖过原画与网屏、垫在文字下）：
+   上纱让页面「印进」纸里（刊名小签的对比度垫底），下纱托住牌名区并让封面
+   向下融进页面底色 */
+.deck-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, var(--paper) 0%, color-mix(in srgb, var(--paper) 55%, transparent) 55%, transparent 100%) top left / 100% 128px no-repeat,
+    linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--paper) 40%, transparent) 70%, var(--paper) 100%);
+}
+/* 印刷线屏：横线网屏叠在原画上（2px 间隔 1px 线、约一成墨）——照片变蚀刻
+   版画；两端用 mask 渐隐，只网屏画心。不设 z-index：靠 DOM 顺序压在原画上 */
+.deck-cover-screen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, transparent 0 2px, color-mix(in srgb, var(--ink) 55%, transparent) 2px 3px);
+  opacity: .12;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 82%, transparent 100%);
+}
 .deck-report-head {
+  position: relative;
+  z-index: 1;
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
   gap: var(--space-1) var(--space-4);
-  margin: 0 calc(50% - 50vw);
   border-top: 2px solid var(--ink);
-  border-bottom: 1px solid var(--hairline);
-  padding: var(--space-3) max(24px, calc((100vw - 1192px) / 2 + 24px));
+  padding: var(--space-3) max(24px, calc((100vw - 1192px) / 2 + 24px)) 0;
 }
 .deck-masthead { margin: 0; color: var(--ink); font: 700 13px var(--font-ui); letter-spacing: .22em; text-transform: uppercase; }
 .deck-issue { color: var(--muted); font: 600 12px var(--font-ui); letter-spacing: .14em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.deck-strip-body { position: relative; z-index: 1; display: grid; align-content: end; gap: var(--space-2); min-width: 0; padding: 88px 0 var(--space-3); padding-left: max(24px, calc((100vw - 1192px) / 2 + 24px)); }
+.deck-cover h2 { font-size: clamp(30px, 4vw, 52px); font-family: var(--font-display); letter-spacing: -.03em; }
 .deck-colors { align-items: center; }
-.deck-strip .deck-score-note { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.deck-cover .deck-score-note { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .deck-score-note.is-up, .deck-score-note.is-down { color: var(--ok); font-weight: 600; }
 .deck-score-note.is-down { color: var(--orange); }
-/* 主将原画是报头的背景图层（学 Moxfield 的牌组横幅）：铺满整条报头，
-   左向渐变压入页面底色给标题让对比度；多主将各占一半宽。原画取画框
-   （x 32..452 / y 76..380），按容器比例铺放——与旧裁切框同一套比例 */
-/* 原画立在报头右缘：按报头高度等比缩放，画框区域完整显示——整张画都在，
-   不变形不裁切。画的四条边各叠一层「底色羽化纱」（见 ::after），让画像
-   从底色里透出来，而不是贴上去的硬边矩形 */
-/* 原画 = 整条横幅的背景层（Moxfield 的牌组头结构）：等比 cover 铺满，
-   牌名直接压在画上。四条窄边羽化藏掉裁切线——画是从页面底色里透出来的。
-   蒙版透明度调高：羽化只占边缘 ~14%，画心不叠任何纱 */
+/* 原画 = 封面的满版背景层：等比 cover 铺满，四条窄边羽化藏掉裁切线——画是从
+   页面底色里透出来的。多主将各占一半宽 */
 .deck-covers {
   position: absolute;
   inset: 0;
@@ -414,20 +432,10 @@ input:focus { box-shadow: inset 0 0 0 2px var(--accent); outline: 2px solid var(
 /* 夜间变体的图版做色调适配：原画压暗一档，不再以亮蓝大块压在近黑纸面上 */
 .deck-cover-art img { filter: brightness(.78) saturate(.92); }
 :root.light-mode .deck-cover-art img { filter: none; }
-/* 底部渐变：牌名区的对比度垫底 + 横幅向下融进页面底色 */
-.deck-strip::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--paper) 40%, transparent) 70%, var(--paper) 100%);
-}
 html { overflow-x: clip; }
-/* 通栏后牌名仍与版心左缘对齐：补回壳内距 */
-.deck-strip-body { padding-left: max(24px, calc((100vw - 1192px) / 2 + 24px)); }
 @media (max-width: 720px) {
-  /* 手机上横幅通栏出血（抵掉版心 12px 边距），与手牌同一构图语言 */
-  .deck-strip { margin: 0 -8px; }
+  /* 手机上封面通栏出血（抵掉版心 12px 边距），与手牌同一构图语言 */
+  .deck-cover { margin: 0 -8px; min-height: 360px; }
 }
 /* 深度分两层（设计规则见 docs/design-rules.md）：
    L0 内容层不配盒子——分组靠题头、彩色细线、发丝线、留白和字阶；
@@ -1246,8 +1254,8 @@ html { overflow-x: clip; }
   .section-heading .section-heading-toggle { right: 10px; bottom: 10px; }
 }
 @container results (max-width: 640px) {
-  .deck-strip { min-height: 230px; }
-  .deck-strip-body { padding: 96px var(--space-3) 0; }
+  .deck-cover { min-height: 320px; }
+  .deck-strip-body { padding: 64px var(--space-3) 0; }
   .bracket-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bracket-counter:nth-child(odd) { border-left: 0; }
 }
