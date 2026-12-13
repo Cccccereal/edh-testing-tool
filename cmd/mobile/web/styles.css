@@ -195,7 +195,7 @@ button.sticky-nav-link { font-family: var(--font-ui); background: transparent; b
    在常规桌面上一路顶到窗口边，暗色面板与窗口边缘重合显得很挤） */
 .shell { max-width: 1240px; width: min(100%, calc(100% - 64px)); margin: 0 auto; padding: 72px var(--space-5) 56px; position: relative; }
 body.has-sticky-nav .shell { padding-top: 120px; }
-.hero { max-width: 1020px; margin-bottom: 40px; position: relative; }
+.hero { max-width: 1020px; margin-bottom: 32px; position: relative; }
 
 /* 着陆页手牌：五张 WUBRG 纯色牌框（白/蓝/黑/红/绿），扇形微倾、边缘叠压，
    像摊开的一副牌——印刷构图的散漫感 + 游戏最本能的意象。此前用 Scryfall
@@ -261,13 +261,15 @@ html { overflow-x: clip; }
 }
 /* 刊头 eyebrow：站名小签，杂志封面的 masthead 语法（双语法则：显示层英文） */
 .hero-eyebrow { margin: 0 0 var(--space-4); color: var(--muted); font: 700 13px var(--font-ui); letter-spacing: .18em; text-transform: uppercase; }
-h1 { margin: 0; font-family: var(--font-display); font-size: clamp(56px, 8vw, 106px); line-height: .9; letter-spacing: -.04em; font-weight: 780; text-transform: uppercase; }
-/* 第二行推向版心右缘：与第一行错位成对角构图，右上留白被用起来，
-   页面不再「左边一坨、右边全空」 */
-h1 span { display: block; margin-left: auto; width: fit-content; color: var(--muted); }
-/* 「deck.」双声部（QUANTA 的 grotesk caps + italic serif 手法）：衬线斜体
-   的书写感对冲黑体大写的机械感——一个词的刚柔对比，不需要颜色帮忙 */
-h1 .h1-italic { font-family: Georgia, "Times New Roman", "Noto Serif SC", serif; font-style: italic; font-weight: 400; text-transform: none; letter-spacing: -.02em; color: var(--ink); }
+/* QUANTA-after 手法：海报级双声部——第一行退成灰（背景句），衬线斜体行放大
+   成主角横扫版心；标题统治首屏，工具退到海报脚下 */
+h1 { margin: 0; font-family: var(--font-display); font-size: clamp(64px, 10.5vw, 152px); line-height: .84; letter-spacing: -.04em; font-weight: 780; text-transform: uppercase; }
+/* 第一行灰退锚左缘、第二行推向版心右缘：对角构图，右上留白被用起来 */
+h1 span { display: block; width: fit-content; }
+h1 .h1-caps { color: var(--muted); }
+/* 「deck.」主角：Georgia 真斜体 1.3 倍于大写行——书写感对冲机械感，
+   一个词的刚柔对比，不需要颜色帮忙；负上边距收紧两行的锁排气口 */
+h1 .h1-italic { font-family: Georgia, "Times New Roman", "Noto Serif SC", serif; font-style: italic; font-weight: 400; font-size: 1.3em; margin-top: -.1em; text-transform: none; letter-spacing: -.02em; color: var(--ink); }
 /* 输入区自带 1020 版心：与 hero 同宽对齐，右侧留出整块呼吸区。它不成卡——
    页面上只有一种「卡片」，就是牌面本身 */
 .search-panel { max-width: 1020px; }
@@ -1280,8 +1282,8 @@ html { overflow-x: clip; }
   .nav-back-label { display: none; }
   .theme-toggle { padding: var(--space-3) var(--space-3); letter-spacing: 0; }
   .hero { margin-bottom: 40px; }
-  /* 手机标题：clamp 下限 56px 在 320–400px 内容区装不下「多维度分析，」六个字 */
-  h1 { font-size: clamp(40px, 11vw, 56px); }
+  /* 手机标题：海报级字号在 320–400px 内容区的下限 */
+  h1 { font-size: clamp(44px, 12.5vw, 64px); }
   .input-row { grid-template-columns: 1fr; }
   #submit-button { justify-content: space-between; padding: var(--space-4) 20px; border-top: 1px solid #555a50; }
   /* 窄屏两栏上下排：竖分隔线换成段间距 */
