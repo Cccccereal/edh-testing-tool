@@ -13,7 +13,7 @@
   </script>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/powerlevel-text-regular.woff2?v=2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=69">
+  <link rel="stylesheet" href="/styles.css?v=70">
 
 </head>
 <body>
@@ -59,27 +59,23 @@
           <h2 id="search-title" class="sr-only">输入牌组链接</h2>
         </div>
       </div>
+      <!-- 统一智能输入框：URL 与牌表文本同框，模式自动判别——
+           空值提交 = 分析浅灰示例牌组（预设是 placeholder 不是填充值，
+           点进去直接打字即覆盖，无需全选删除） -->
       <form id="analyze-form" novalidate>
-        <label class="sr-only" for="deck-url">Moxfield 牌组地址</label>
-        <div class="input-row">
-          <input id="deck-url" name="url" type="url" autocomplete="url" spellcheck="false"
-            placeholder="https://moxfield.com/decks/…"
-            value="https://moxfield.com/decks/d8xoDMBAcUOKmd8VjkU66w"
-            aria-describedby="form-message">
-          <button id="submit-button" type="submit">
-            <span class="button-label">开始分析</span>
-            <span class="button-arrow" aria-hidden="true">↓</span>
-          </button>
+        <label class="sr-only" for="deck-source">Moxfield 牌组地址，或直接粘贴牌表文本</label>
+        <div class="composer-box">
+          <textarea id="deck-source" rows="1" spellcheck="false"
+            placeholder="https://moxfield.com/decks/d8xoDMBAcUOKmd8VjkU66w"
+            aria-describedby="composer-hint form-message"></textarea>
+          <button id="composer-clear" class="composer-clear" type="button" hidden aria-label="清空输入">清空</button>
         </div>
+        <p id="composer-hint" class="composer-hint">浅灰网址是示例，直接开始分析即可；粘贴整份牌表文本也认——每行「1 牌名」，含 Commander / Deck 标题最稳</p>
+        <button id="submit-button" type="submit">
+          <span class="button-label">开始分析</span>
+          <span class="button-arrow" aria-hidden="true">↓</span>
+        </button>
         <p id="form-message" class="form-message" role="alert" aria-live="polite"></p>
-        <details class="decklist-input-panel">
-          <summary>或粘贴牌表文本（优先于链接）</summary>
-          <div class="decklist-label-row">
-            <label for="decklist-input">含 Commander / Deck 标题最稳；无标题时，空行后的末 1–2 行视为主将（拍档写两行）</label>
-            <button id="clear-decklist" class="ghost-button clear-decklist" type="button" aria-label="清空文本输入框">一键清空</button>
-          </div>
-          <textarea id="decklist-input" rows="10" placeholder="Commander&#10;1 Ria Ivor, Bane of Bladehold&#10;&#10;Deck&#10;1 Sol Ring" aria-describedby="form-message"></textarea>
-        </details>
       </form>
       <!-- 入口群组：四项水平并列——主入口（墨色）+ 两个次入口（▶ 三角包）+
            外链（↗ 箭头语法区分，不用三角）。窄屏折行成两行 -->
@@ -381,7 +377,7 @@
   <p id="app-version" class="app-version" hidden></p>
   <div id="toast-region" aria-live="polite" aria-label="通知"></div>
   <script src="/config.js?v=4"></script>
-  <script src="/app.js?v=36" defer></script>
+  <script src="/app.js?v=37" defer></script>
   <script>document.querySelector('#editor-versions-close').addEventListener('click', () => { document.querySelector('#editor-versions-panel').hidden = true; });</script>
 </body>
 </html>

@@ -35,10 +35,11 @@ def submit_analyze(page, *, url: str | None = None, decklist: str | None = None)
     几十毫秒就回来，骨架的显→隐翻转会快过轮询式断言，直接断
     to_be_visible 会闪断。
     """
-    if url is not None:
-        page.fill("#deck-url", url)
-    if decklist is not None:
-        page.fill("#decklist-input", decklist)
+    # 统一智能输入框：URL 与牌表文本同框（粘贴牌表文本用 evaluate 保换行，
+    # fill 对 textarea 的多行文本同样逐字符输入并触发 input 事件）
+    source = url if url is not None else decklist
+    if source is not None:
+        page.fill("#deck-source", source)
     page.evaluate(
         """() => {
           window.__skeleton_shown = false;

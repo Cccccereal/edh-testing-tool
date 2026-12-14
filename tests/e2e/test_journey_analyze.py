@@ -83,8 +83,7 @@ def test_text_decklist_journey(page, stubbed_server):
     stub.reset()
 
     open_home(page)
-    # 牌表文本面板收在 <details> 里，先展开再录入
-    page.click(".decklist-input-panel summary")
+    # 统一智能输入框：牌表文本直接进同一个框（模式自动判别）
     response, payload = submit_analyze(page, decklist=TEXT_DECKLIST)
     assert response.status == 200
     assert payload["status"] == "success"
@@ -123,7 +122,6 @@ def test_text_decklist_partner_commanders_journey(page, stubbed_server):
     stub.reset()
 
     open_home(page)
-    page.click(".decklist-input-panel summary")
     # 无 Commander 标题的裸牌表：主将块 = 空行后的两行拍档
     decklist = (
         "1 Sol Ring\n"

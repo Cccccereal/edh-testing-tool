@@ -145,7 +145,7 @@ def test_mobile_viewports_have_no_text_overflow(base_url):
                 # 离线渲染结果页并复检（回歸：Bracket 卡标签被裁、面板标题行叠压）
                 page.evaluate(
                     """(text) => {
-                        const el = document.querySelector('#decklist-input');
+                        const el = document.querySelector('#deck-source');
                         el.value = text;
                         el.dispatchEvent(new Event('input', { bubbles: true }));
                         document.querySelector('#analyze-form').requestSubmit();

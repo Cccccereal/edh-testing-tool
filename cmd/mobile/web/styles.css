@@ -355,30 +355,32 @@ h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; font-weight: 700; }
 .health-tip-detail { font-size: var(--text-xs); color: var(--muted); }
 .moxfield-link { padding: var(--space-2) 0; color: var(--muted); font: 700 var(--text-sm) var(--font-ui); letter-spacing: .05em; text-decoration: underline dotted; text-underline-offset: 4px; transition: color .15s; }
 .moxfield-link:hover { color: var(--ink); }
-.input-row { display: grid; grid-template-columns: 1fr auto; border: 1px solid #555a50; background: var(--surface-well); }
-:root.light-mode .input-row { border-color: #a5a094; }
-input { min-width: 0; border: 0; outline: 0; color: var(--ink); background: transparent; padding: 20px 20px; font-family: var(--font-ui); font-size: var(--text-base); }
-input:focus { box-shadow: inset 0 0 0 2px var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
-#submit-button { border: 0; color: var(--accent-ink); background: var(--accent); padding: 0 var(--space-5); font-weight: 700; font-size: var(--text-base); display: flex; gap: 28px; align-items: center; transition: filter .15s; }
+/* 统一智能输入框：textarea 伪装成单行输入框，粘贴整表后自动增高到 40vh
+   封顶内部滚动；浅灰 placeholder 即示例牌组（空值提交 = 分析示例） */
+.composer-box { position: relative; }
+.composer-box textarea {
+  display: block; width: 100%;
+  min-height: 60px; max-height: 40vh;
+  padding: var(--space-4);
+  border: 1px solid #555a50; background: var(--surface-well);
+  color: var(--ink); caret-color: var(--accent);
+  font: var(--text-base) var(--font-ui); line-height: 1.5;
+  resize: none; overflow-y: auto; overflow-wrap: anywhere;
+  transition: border-color .15s;
+}
+:root.light-mode .composer-box textarea { border-color: #a5a094; }
+.composer-box textarea:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 非空时浮出的清空钮：右上角文字态，悬停提墨 */
+.composer-clear { position: absolute; top: var(--space-2); right: var(--space-2); padding: var(--space-1) var(--space-2); border: 0; background: transparent; color: var(--muted); font: 600 var(--text-xs) var(--font-ui); cursor: pointer; transition: color .15s; }
+.composer-clear:hover { color: var(--ink); }
+.composer-hint { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); }
+/* 开始分析 = 全宽墨条（Meridian CTA 语法）：与输入框上下堆叠后不再有齐高问题 */
+#submit-button { width: 100%; margin-top: var(--space-4); border: 0; color: var(--accent-ink); background: var(--accent); padding: var(--space-4) var(--space-5); font-weight: 700; font-size: var(--text-base); display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); cursor: pointer; transition: filter .15s; }
 #submit-button:hover { filter: brightness(1.08); }
-#submit-button:active { filter: brightness(.95); }
-#submit-button:disabled { opacity: .55; cursor: wait; }
+#submit-button:active { filter: brightness(.95); transform: translateY(1px); }
+#submit-button:disabled { opacity: .55; cursor: wait; transform: none; }
 .button-arrow { font-size: 24px; }
-.decklist-input-panel { margin-top: var(--space-4); }
-.decklist-input-panel summary { cursor: pointer; color: var(--ink); font-weight: 600; font-size: var(--text-md); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); list-style: none; }
-.decklist-input-panel summary::-webkit-details-marker { display: none; }
-/* 折叠三角全站统一规格（见 .build-entry 注释） */
-.decklist-input-panel summary::before { content: "▶"; display: inline-block; margin-right: var(--space-2); font-size: var(--text-sm); line-height: 1; vertical-align: 1px; transition: transform .15s; }
-.decklist-input-panel[open] summary::before { transform: rotate(90deg); }
-.decklist-input-panel label { display: block; margin: var(--space-4) 0 var(--space-2); color: var(--muted); font-size: var(--text-sm); }
-.decklist-label-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; }
-.clear-decklist { margin-top: var(--space-4); margin-bottom: 20px; padding: 0 var(--space-2); min-height: 44px; border: 0; background: transparent; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: transparent; transition: color .15s, text-decoration-color .15s; }
-.clear-decklist:hover { color: var(--ink); text-decoration-color: var(--muted); }
-.clear-decklist:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.decklist-input-panel textarea { width: 100%; resize: vertical; min-height: 150px; padding: var(--space-3); border: 1px solid #555a50; color: var(--ink); background: var(--surface-well); font: 14px/1.6 var(--font-ui); }
-:root.light-mode .decklist-input-panel textarea { border-color: #a5a094; }
-.decklist-input-panel textarea:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
-.decklist-input-panel p { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-xs); }
+
 .form-message { min-height: 20px; margin: var(--space-3) 0 0; padding: var(--space-2) 0 var(--space-2) var(--space-3); color: #ffc0b5; border-left: 3px solid var(--orange); font-size: var(--text-md); }
 .form-message:empty { display: none; padding: 0; margin: 0; border: 0; }
 .loading { margin: 28px 0; padding: var(--space-2) 0 var(--space-2) 20px; border-left: 3px solid var(--accent); display: flex; gap: var(--space-5); align-items: center; }
@@ -1371,8 +1373,6 @@ html { overflow-x: clip; }
   .nav-back-label { display: none; }
   .theme-toggle { padding: var(--space-3) var(--space-3); letter-spacing: 0; }
   .hero { margin-bottom: 40px; }
-  .input-row { grid-template-columns: 1fr; }
-  #submit-button { justify-content: space-between; padding: var(--space-4) 20px; border-top: 1px solid #555a50; }
   /* 窄屏两栏上下排：竖分隔线换成段间距 */
   .result-grid { grid-template-columns: 1fr; gap: 44px; }
   .salt-card { border-left: 0; padding-left: 0; }

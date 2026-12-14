@@ -10,8 +10,8 @@
 /** @typedef {import('./api-types').components['schemas']['ResolvedCommander']} ResolvedCommander */
 
 const form = document.querySelector('#analyze-form');
-const input = document.querySelector('#deck-url');
-const decklistInput = document.querySelector('#decklist-input');
+const input = document.querySelector('#deck-source');
+const composerClear = document.querySelector('#composer-clear');
 const submitButton = document.querySelector('#submit-button');
 const message = document.querySelector('#form-message');
 const loading = document.querySelector('#loading');
@@ -22,7 +22,6 @@ const inputView = document.querySelector('#input-view');
 const resultsView = document.querySelector('#results-view');
 const builderView = document.querySelector('#builder-view');
 const navBackButton = document.querySelector('#nav-back');
-const clearDecklistButton = document.querySelector('#clear-decklist');
 const themeToggle = document.querySelector('#theme-toggle');
 let currentDeckText = '';
 /** @type {DisplayCard[]} */
@@ -1343,7 +1342,8 @@ function setSectionCollapsed(sectionId, collapsed) {
 }
 builderExport.addEventListener('click', () => exportDecklistText(builderExport, builderToDeckText()));
 builderAnalyze.addEventListener('click', () => {
-  decklistInput.value = builderToDeckText();
+  input.value = builderToDeckText();
+  autoGrowSource();
   closeBuilder();
   analyze();
 });
@@ -1428,9 +1428,11 @@ navBackButton?.addEventListener('click', () => {
   input.focus();
 });
 
-clearDecklistButton?.addEventListener('click', () => {
-  decklistInput.value = '';
-  decklistInput.focus();
+composerClear?.addEventListener('click', () => {
+  input.value = '';
+  autoGrowSource();
+  composerClear.hidden = true;
+  input.focus();
 });
 
 // Clicking a mana-curve bar switches the drill-down panel next to the curve to the
@@ -1595,19 +1597,27 @@ form.addEventListener('submit', async (event) => {
   await analyze();
 });
 
+// 预设示例牌组：浅灰 placeholder 的一部分（空值提交 = 分析它），
+// 是「试一试」的邀请而不是填充值——点进框直接打字即覆盖
+const PRESET_SOURCE_URL = 'https://moxfield.com/decks/d8xoDMBAcUOKmd8VjkU66w';
+
 async function analyze() {
-  const url = input.value.trim();
-  const decklist = decklistInput.value.trim();
+  const raw = input.value.trim();
   message.textContent = '';
-  if (!url && !decklist) {
-    message.textContent = '请填写 Moxfield URL 或粘贴牌表文本';
+  let url = '';
+  let decklist = '';
+  if (!raw) {
+    url = PRESET_SOURCE_URL;
+  } else if (isMoxfieldDeckURL(raw)) {
+    url = raw;
+  } else if (/moxfield\.com|https?:\/\//i.test(raw)) {
+    // 像是网址又不完整：多半是少拷了路径
+    message.textContent = '请贴完整的公开 Moxfield 牌组地址（https://moxfield.com/decks/…）';
     input.focus();
     return;
-  }
-  if (url && !isMoxfieldDeckURL(url)) {
-    message.textContent = '请输入有效的公开 Moxfield 牌组地址';
-    input.focus();
-    return;
+  } else {
+    // 其余一律当作牌表文本，解析交给服务端判定
+    decklist = raw;
   }
 
   setLoading(true);
@@ -1633,6 +1643,33 @@ async function analyze() {
     setLoading(false);
   }
 }
+
+// 统一输入框的自动增高：一行时是输入框，粘贴整表后长到 CSS 40vh 封顶
+// （内部滚动）；清空钮仅在非空时浮出；Enter 只在单行/网址态提交，
+// 牌表多行态 Enter 换行（Shift+Enter 永远换行）
+function autoGrowSource() {
+  input.style.height = 'auto';
+  input.style.height = `${Math.min(input.scrollHeight, window.innerHeight * 0.4)}px`;
+}
+input?.addEventListener('input', () => {
+  autoGrowSource();
+  if (composerClear) composerClear.hidden = input.value.length === 0;
+});
+input?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !input.value.includes('\n')) {
+    const raw = input.value.trim();
+    if (!raw || isMoxfieldDeckURL(raw) || /moxfield\.com|https?:\/\//i.test(raw)) {
+      e.preventDefault();
+      analyze();
+    }
+  }
+});
+composerClear?.addEventListener('click', () => {
+  input.value = '';
+  autoGrowSource();
+  composerClear.hidden = true;
+  input.focus();
+});
 
 function isMoxfieldDeckURL(value) {
   try {
