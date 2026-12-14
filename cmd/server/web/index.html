@@ -70,7 +70,7 @@
             aria-describedby="composer-hint form-message"></textarea>
           <button id="composer-clear" class="composer-clear" type="button" hidden aria-label="清空输入">清空</button>
         </div>
-        <p id="composer-hint" class="composer-hint">浅灰网址是示例，直接开始分析即可；粘贴整份牌表文本也认——每行「1 牌名」，含 Commander / Deck 标题最稳</p>
+        <p id="composer-hint" class="composer-hint">浅灰那行是示例，直接点开始分析就行；想测自己的牌，把牌表整段粘进来——一行一张就认，拿不准就带上 Commander / Deck 标题</p>
         <button id="submit-button" type="submit">
           <span class="button-label">开始分析</span>
           <span class="button-arrow" aria-hidden="true">↓</span>
@@ -322,12 +322,12 @@
             <button id="editor-undo" type="button" disabled>撤销</button>
             <button id="editor-redo" type="button" disabled>重做</button>
           </div>
-          <button id="editor-save-version" class="ghost-button" type="button" title="把当前牌表拍个本地快照，刷新后仍在，可从「版本」面板载回">存个快照</button>
+          <button id="editor-save-version" class="ghost-button" type="button" title="拍个快照存本地，刷新也不会丢；想取回来就去「版本」面板">存个快照</button>
           <button id="editor-export" class="ghost-button" type="button">导出牌表</button>
           <button id="editor-versions-toggle" class="ghost-button ghost-button--quiet" type="button">版本</button>
         </div>
       </div>
-      <p id="editor-dirty-note" class="editor-dirty-note" hidden>牌表有本地改动尚未重新分析；指标与评分仍基于上次结果</p>
+      <p id="editor-dirty-note" class="editor-dirty-note" hidden>牌表改过了还没重新分析——下面的分数还是上一版的结果</p>
       <div id="editor-versions-panel" class="editor-versions-panel" hidden>
         <div class="editor-versions-heading"><strong>快照</strong><button id="editor-versions-close" class="ghost-button" type="button">关闭</button></div>
         <div id="editor-versions-list" class="editor-versions-list"></div>
@@ -341,7 +341,7 @@
           <div><strong>即时测算对比</strong></div>
           <button id="editor-compare-run" class="primary-button" type="button">重新测算</button>
         </div>
-        <p class="editor-compare-note">对当前牌表完整跑一遍分析（约 10–60 秒），对比评分与构筑指标的变化</p>
+        <p class="editor-compare-note">拿现在的牌表完整再跑一遍（大约十几秒到一分钟），看看分数和指标变了多少</p>
         <div id="editor-compare-result" class="editor-compare-result" hidden></div>
       </div>
       <p id="deck-idea-line" class="deck-idea-line" hidden></p>
