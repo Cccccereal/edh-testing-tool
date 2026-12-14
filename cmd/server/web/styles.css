@@ -9,18 +9,20 @@
   font-style: normal;
   font-display: swap;
 }
-/* 正文字体：自托管 Noto Serif SC 子集（Regular/Bold 两档，见 --font-read 注释）。
-   子集按站点文案裁切（同显示字体的码位集），未覆盖的生僻中文牌名回退后续栈 */
+/* 正文字体：自托管霞鹜文楷子集（LXGW WenKai Regular/Medium，见 --font-read 注释）。
+   文楷是教科书楷体气质的阅读字体，黑体大写标题 + 文楷正文是温润的印刷搭配；
+   子集按站点文案裁切（同显示字体的码位集），未覆盖的生僻中文牌名回退后续栈。
+   ?v=2：两枚文件本轮整体换代（思源宋 → 文楷），URL 带版本防 WebView 旧缓存 */
 @font-face {
   font-family: "PowerLevel Text";
-  src: url("/fonts/powerlevel-text-regular.woff2") format("woff2");
+  src: url("/fonts/powerlevel-text-regular.woff2?v=2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: "PowerLevel Text";
-  src: url("/fonts/powerlevel-text-bold.woff2") format("woff2");
+  src: url("/fonts/powerlevel-text-bold.woff2?v=2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -36,9 +38,9 @@
   --surface-well: #0e100d; /* 输入槽底：图底反转，凹下去装内容，全页最深的面 */
   --line: #454941;
   --hairline: rgba(255, 255, 255, .13); /* 发丝线：只做行分隔，不做容器描边（.13 是暖黑底上的可见下限） */
-  /* 正文阅读字体：自托管 Noto Serif SC 子集（同一码位集，283/291KB woff2）。
-     黑体标题 + 宋体正文的印刷搭配——判词、建议、题注、说明这些「读」的文字
-     用宋体；标签、按钮、数字、导航等「界面」文字保持黑体系 */
+  /* 正文阅读字体：自托管霞鹜文楷子集（同一码位集，Regular 216KB / Medium 约 200KB）。
+     黑体标题 + 文楷正文的印刷搭配——判词、建议、题注、说明这些「读」的文字
+     用文楷；标签、按钮、数字、导航等「界面」文字保持黑体系 */
   --font-read: "PowerLevel Text", "Georgia", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
   /* 间距节奏：4px 基格——margin/padding/gap 只取格点（闸门把关） */
   --space-1: 4px;
@@ -195,7 +197,9 @@ button.sticky-nav-link { font-family: var(--font-ui); background: transparent; b
    在常规桌面上一路顶到窗口边，暗色面板与窗口边缘重合显得很挤） */
 .shell { max-width: 1240px; width: min(100%, calc(100% - 64px)); margin: 0 auto; padding: 72px var(--space-5) 56px; position: relative; }
 body.has-sticky-nav .shell { padding-top: 120px; }
-.hero { max-width: 1020px; margin-bottom: 32px; position: relative; }
+/* hero 列居中：刊头已按用户要求居中，列居中后贯穿线的对称出血公式
+   （calc((100% - 100vw) / 2)）两端才精确到视口边（右缘停在滚动条边界） */
+.hero { max-width: 1020px; margin: 0 auto 32px; position: relative; }
 
 /* 着陆页手牌：五张 WUBRG 纯色牌框（白/蓝/黑/红/绿），扇形微倾、边缘叠压，
    像摊开的一副牌——印刷构图的散漫感 + 游戏最本能的意象。此前用 Scryfall
@@ -272,7 +276,7 @@ html { overflow-x: clip; }
 :root { --h1-w: min(100vw - 112px, 1020px); }
 @media (max-width: 720px) { :root { --h1-w: calc(100vw - 72px); } }
 h1 { position: relative; margin: 0; font-family: var(--font-display); font-size: calc(var(--h1-w) / 11.026); line-height: 1.1; letter-spacing: -.04em; font-weight: 780; text-transform: uppercase; text-align: center; }
-/* 贯穿线挂在 h1 上（宽度 = 版心列，标准出血算式才成立），z1 压在灰字上 */
+/* 贯穿线挂在 h1 上（hero 列已居中，对称出血公式两端精确），z1 压在灰字上 */
 h1::before {
   content: "";
   position: absolute;
@@ -820,7 +824,7 @@ html { overflow-x: clip; }
 .section-heading.toggleable { cursor: pointer; }
 /* 收起/展开钮叠在幽灵序号的中心：序号是版面锚点，钮是它的操作件——
    钮垫一层纸色把序号「冲压」出一个锁扣位，叠压读作刻意而非穿模 */
-.section-heading .section-heading-toggle { position: absolute; right: 24px; bottom: 16px; padding: var(--space-1) var(--space-2); border: 1px solid var(--line); background: var(--paper); color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .06em; cursor: pointer; }
+.section-heading .section-heading-toggle { position: absolute; right: 24px; bottom: 16px; padding: var(--space-2) var(--space-3); border: 1px solid var(--ink); background: var(--paper); color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .08em; cursor: pointer; transition: color .15s, border-color .15s; }
 .section-heading .section-heading-toggle:hover { color: var(--ink); }
 .section-heading .section-heading-toggle::after { content: " ▾"; transition: transform .15s; }
 .catalog-section.is-collapsed .section-heading { margin-bottom: 0; }
