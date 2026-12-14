@@ -2375,13 +2375,15 @@ function renderVerdict(payload) {
   }
   const mb = payload.manabase;
   if (mb && Number.isFinite(Number(mb.land_delta))) {
+    // 判词说用户视角的话：「目标」「颜色来源」是内部指标黑话——地数用「推荐」
+    // （法力区块里正好有推荐地数托底），颜色说「够用/偏紧」而非「来源齐」
     const delta = Number(mb.land_delta);
-    const landWord = delta >= -1 ? '地数达标' : delta >= -2 ? '地数接近目标' : '地数较少';
+    const landWord = delta >= -1 ? '地数充足' : delta >= -2 ? '地数略少于推荐' : '地数明显偏少';
     const findings = Array.isArray(mb.color_findings) ? mb.color_findings : [];
     const shortColors = findings
       .filter((finding) => Number(finding.required_sources) - Number(finding.actual_sources) > 0).length;
-    const colorWord = findings.length ? (shortColors ? `${shortColors} 色来源较少` : '颜色来源齐') : '';
-    clauses.push(`法术力${[landWord, colorWord].filter(Boolean).join('、')}`);
+    const colorWord = findings.length ? (shortColors ? `${shortColors} 色法术力偏紧` : '颜色够用') : '';
+    clauses.push([landWord, colorWord].filter(Boolean).join('、'));
   }
   if (!clauses.length) {
     host.hidden = true;
@@ -2422,7 +2424,7 @@ function renderManabase(manabase) {
 
   const landDeltaLabel = {
     healthy: '地数充足',
-    warn: '接近目标',
+    warn: '略少于推荐',
     short: '地数较少'
   }[deltaClass];
 
