@@ -2279,7 +2279,7 @@ function render(payload) {
   renderProvider('edh', payload.results.edhpowerlevel, [
     ['efficiency', 'Efficiency'], ['impact', 'Impact'],
     ['score', 'Score'],
-    ['average_playability', '平均可施放率', 'Playability：按当前法术力基础，估算抽到（费用+7）张牌时，产费颜色与地的数量足以施放每张非地牌的复合概率，再对全牌组取平均偏低说明法术力源不足或颜色配比失衡，不代表牌本身弱']
+    ['average_playability', '平均可施放率', 'Playability：按当前法术力基础，估算抽到（费用+7）张牌时，产费颜色与地的数量足以施放每张非地牌的复合概率，再对全牌组取平均偏低说明法术力源偏少或颜色配比有偏差，不代表牌本身弱']
   ]);
   warning.hidden = !payload.warnings?.length;
   warning.textContent = payload.warnings?.join(' ') || '';
@@ -2367,18 +2367,20 @@ function renderVerdict(payload) {
     .sort((a, b) => Number(b.gap) - Number(a.gap))
     .slice(0, 2);
   if (gaps.length) {
-    clauses.push(gaps.map((metric) => `<strong>${escapeHTML(metric.label)}</strong>还差 ${metric.gap} 张`).join('、'));
+    // 定性表述：本工具是参考评分不是验收模板——判词说「较少」，具体张数留给
+    // 构筑概览的「偏差」数字
+    clauses.push(`<strong>${gaps.map((metric) => escapeHTML(metric.label)).join('</strong>、<strong>')}</strong>较少`);
   } else if (metrics.length) {
     clauses.push('六类构筑件全部达标');
   }
   const mb = payload.manabase;
   if (mb && Number.isFinite(Number(mb.land_delta))) {
     const delta = Number(mb.land_delta);
-    const landWord = delta >= -1 ? '地数达标' : delta >= -2 ? '地数接近目标' : '地数不足';
+    const landWord = delta >= -1 ? '地数达标' : delta >= -2 ? '地数接近目标' : '地数较少';
     const findings = Array.isArray(mb.color_findings) ? mb.color_findings : [];
     const shortColors = findings
       .filter((finding) => Number(finding.required_sources) - Number(finding.actual_sources) > 0).length;
-    const colorWord = findings.length ? (shortColors ? `${shortColors} 色来源吃紧` : '颜色来源齐') : '';
+    const colorWord = findings.length ? (shortColors ? `${shortColors} 色来源较少` : '颜色来源齐') : '';
     clauses.push(`法术力${[landWord, colorWord].filter(Boolean).join('、')}`);
   }
   if (!clauses.length) {
@@ -2421,7 +2423,7 @@ function renderManabase(manabase) {
   const landDeltaLabel = {
     healthy: '地数充足',
     warn: '接近目标',
-    short: '地数不足'
+    short: '地数较少'
   }[deltaClass];
 
   // 法术力生产（学 Moxfield 的颜色分析）：六色各占一列。大数是该色占「全部符号」
@@ -2562,7 +2564,7 @@ function renderColorFinding(finding) {
     <div class="manabase-color ${adequate ? 'adequate' : 'short'}">
       <div class="manabase-color-head"><span class="mana-symbol ${color.toLowerCase()}">${symbol}</span><div><strong>${required}</strong> 需求来源 / <strong>${formatNumber(actual, 1)}</strong> 当前</div></div>
       <div class="manabase-color-bar"><i style="width:${pct}%"></i></div>
-      <div class="manabase-color-meta">${adequate ? '来源充足' : `缺少约 ${formatNumber(deficit, 1)} 个来源`}${driving ? ` · 需求由 ${escapeHTML(driving)} 的多色费用驱动` : ''}</div>
+      <div class="manabase-color-meta">${adequate ? '来源充足' : `来源偏差约 ${formatNumber(deficit, 1)}`}${driving ? ` · 需求由 ${escapeHTML(driving)} 的多色费用驱动` : ''}</div>
     </div>`;
 }
 
@@ -2609,7 +2611,7 @@ function renderConstructionReport(report, deckCards) {
       split = ` <small class="construction-split">其中 ${Math.max(0, metric.actual - winconCombos)} 张牌 + ${winconCombos} 条制胜组合</small>`;
     }
     return `<details class="construction-metric ${metric.status}">
-      <summary><div><span>${escapeHTML(metric.label)}</span><strong>${metric.actual} / ${metric.target}</strong></div>${metric.hint ? `<em class="construction-hint">${escapeHTML(metric.hint)}</em>` : ''}<div class="construction-bar"><i data-pct="${percent}"></i></div><small>${metric.gap > 0 ? `缺少 ${metric.gap}${split}` : `已充分${split}`}</small></summary>
+      <summary><div><span>${escapeHTML(metric.label)}</span><strong>${metric.actual} / ${metric.target}</strong></div>${metric.hint ? `<em class="construction-hint">${escapeHTML(metric.hint)}</em>` : ''}<div class="construction-bar"><i data-pct="${percent}"></i></div><small>${metric.gap > 0 ? `偏差 ${metric.gap}${split}` : `已充分${split}`}</small></summary>
       ${cards ? `<ul>${cards}</ul>` : '<p>没有识别到相关卡牌</p>'}
     </details>`;
   };
@@ -2833,7 +2835,7 @@ function renderRecommendationTabs() {
 }
 
 function renderRecommendedCard(item) {
-  const fills = (item.fills || []).map((fill) => `<li><strong>${escapeHTML(fill.label)} · 还缺 ${Number(fill.gap) || 0}</strong><span>${escapeHTML(fill.reason || '')}</span></li>`).join('');
+  const fills = (item.fills || []).map((fill) => `<li><strong>${escapeHTML(fill.label)} · 偏差 ${Number(fill.gap) || 0}</strong><span>${escapeHTML(fill.reason || '')}</span></li>`).join('');
   const fromScryfall = item.source === 'scryfall';
   const rank = Number(item.card?.edhrec_rank);
   // 用户可见文案不带数据源品牌名：兜底卡用"热度排名/语义检索"表述，
