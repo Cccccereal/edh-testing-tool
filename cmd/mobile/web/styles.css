@@ -373,7 +373,6 @@ h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; font-weight: 700; }
 /* 非空时浮出的清空钮：右上角文字态，悬停提墨 */
 .composer-clear { position: absolute; top: var(--space-2); right: var(--space-2); padding: var(--space-1) var(--space-2); border: 0; background: transparent; color: var(--muted); font: 600 var(--text-xs) var(--font-ui); cursor: pointer; transition: color .15s; }
 .composer-clear:hover { color: var(--ink); }
-.composer-hint { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); }
 /* 开始分析 = 全宽墨条（Meridian CTA 语法）：与输入框上下堆叠后不再有齐高问题 */
 #submit-button { width: 100%; margin-top: var(--space-4); border: 0; color: var(--accent-ink); background: var(--accent); padding: var(--space-4) var(--space-5); font-weight: 700; font-size: var(--text-base); display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); cursor: pointer; transition: filter .15s; }
 #submit-button:hover { filter: brightness(1.08); }
