@@ -961,10 +961,20 @@ html { overflow-x: clip; }
 /* 收起态彻底撤出布局：绝对定位的幽灵矩形仍会参与几何测量（溢出扫描会读到
    负坐标），display:none 才算真的不在场 */
 .rules-links-panel:not([open]) ul { display: none; }
-.rules-links-panel li + li { margin-top: var(--space-2); }
-.rules-links-panel a { color: var(--blue); text-decoration: none; font-size: var(--text-sm); }
-.rules-links-panel a:hover { text-decoration: underline; }
-.rules-links-panel[open] { position: relative; }
+.rules-links-panel li + li { margin-top: var(--space-1); }
+/* 下拉菜单行：与建议下拉同一套行语法——13px 行、accent 洗底悬停、
+   外链 ↗ 收在行尾（箭头语法）；链接色回归墨色（蓝是 EDH 数据色） */
+.rules-links-panel a {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 4px;
+  color: var(--ink); text-decoration: none;
+  font: 600 var(--text-sm) var(--font-ui);
+  transition: background .15s;
+}
+.rules-links-panel a:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.rules-links-panel a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rules-links-panel a span { color: var(--muted); }
 .builder { margin-top: var(--space-5); }
 .builder[hidden] { display: none; }
 .builder-head { display: flex; justify-content: space-between; gap: 20px; align-items: start; margin-bottom: var(--space-5); }
@@ -1137,10 +1147,11 @@ html { overflow-x: clip; }
 .editor-version > div:first-child { display: grid; gap: var(--space-1); }
 .editor-version strong { font-size: var(--text-md); }
 .editor-version small { color: var(--muted); font-size: var(--text-xs); }
+/* 快照操作钮：面板的主操作给 L1 描边控件态（可按感），删除悬停转警示橙 */
 .editor-version-actions { display: flex; gap: var(--space-2); flex: 0 0 auto; }
-.editor-version-actions button { padding: var(--space-1) var(--space-2); border: 0; color: var(--muted); background: transparent; font-size: var(--text-xs); transition: color .15s; }
-.editor-version-actions button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.editor-version-actions button:last-child:hover { color: var(--orange); }
+.editor-version-actions button { padding: var(--space-1) var(--space-3); border: 1px solid var(--line); border-radius: var(--r-control); color: var(--muted); background: transparent; font: 600 var(--text-sm) var(--font-ui); cursor: pointer; transition: color .15s, border-color .15s; }
+.editor-version-actions button:hover { border-color: var(--ink); color: var(--ink); }
+.editor-version-actions button:last-child:hover { border-color: var(--orange); color: var(--orange); }
 .editor-empty { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .card-edit-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0px; border-top: 1px solid var(--hairline); background: transparent; }
 .card-edit-controls button { flex: 1; padding: var(--space-2) 0; border: 0; color: var(--muted); background: transparent; font-size: 15px; font-weight: 800; line-height: 1; transition: color .15s, background .15s; }
@@ -1239,19 +1250,37 @@ html { overflow-x: clip; }
 .card-zoom { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: 20px; }
 .card-zoom[hidden] { display: none; }
 .card-zoom-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.85); }
-.card-zoom-panel { position: relative; display: grid; gap: var(--space-3); justify-items: center; max-width: min(560px, 100%); }
+/* 放大层面板：浮层面板语法（surface-deep + 发丝边 + r-pop + 硬阴影）——
+   此前无底色，亮色主题的墨色文字压在深黑背板上不可读；有了面板底，
+   文字颜色随主题翻转，双主题都成立 */
+.card-zoom-panel {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  max-width: min(560px, 100%);
+  padding: var(--space-4);
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pop);
+  box-shadow: var(--shadow-hard);
+}
 .card-zoom-panel img { width: min(420px, 100%); aspect-ratio: 488 / 680; object-fit: contain; border-radius: var(--r-card); background: #14150f; box-shadow: var(--shadow-hard); }
 /* 关闭钮：真模态要有看得见的出口（背板点击对键盘用户不可达） */
 .card-zoom-close { position: absolute; top: -4px; right: -4px; z-index: 1; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: rgba(14, 16, 13, .82); color: var(--ink); font-size: 17px; line-height: 1; }
 .card-zoom-close:hover { border-color: var(--ink); color: var(--ink); }
 :root.light-mode .card-zoom-close { background: rgba(246, 244, 238, .92); }
 .card-zoom-panel span { color: var(--ink); font-weight: 700; font-size: var(--text-base); text-align: center; }
+/* 卡名是放大层的标题：display 字体收尾（模态是页面的舞台，卡名值得字阶） */
+#card-zoom-name { font-family: var(--font-display); font-size: 22px; font-weight: 780; letter-spacing: -.01em; line-height: 1.15; }
 #card-zoom-oracle { max-height: 160px; overflow-y: auto; color: var(--muted); font-size: var(--text-sm); line-height: 1.55; white-space: pre-line; font-weight: 400; }
 #card-zoom-oracle[hidden] { display: none; }
 #card-zoom-faces[hidden] { display: none; }
-/* 放大层的正/反切换与卡图同宽（单列时撑满可用宽度）。 */
-.card-zoom-panel #card-zoom-faces { width: min(420px, 100%); border-radius: 4px; overflow: hidden; }
-.card-zoom-panel #card-zoom-faces button { padding: var(--space-2); font-size: var(--text-xs); }
+/* 放大层的正/反切换与卡图同宽（单列时撑满可用宽度）——连体分段控件：
+   框在容器上、钮间一道共边分隔，激活面沿用蓝底（与牌表正/反一致） */
+.card-zoom-panel #card-zoom-faces { width: min(420px, 100%); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.card-zoom-panel #card-zoom-faces button { padding: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
+.card-zoom-panel #card-zoom-faces button + button { border-left: 1px solid var(--line); }
 /* Zoom button on builder candidates and commander preview */
 .card-zoom-button { position: absolute; top: 8px; right: 8px; z-index: 1; width: 34px; height: 34px; padding: 0; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; background: rgba(14,16,13,.82); color: #fff; font-size: var(--text-base); line-height: 1; cursor: pointer; display: grid; place-items: center; transition: background .15s; }
 .card-zoom-button:hover { background: var(--accent); color: var(--accent-ink); }
