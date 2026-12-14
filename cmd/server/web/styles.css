@@ -824,7 +824,9 @@ html { overflow-x: clip; }
 .section-heading.toggleable { cursor: pointer; }
 /* 收起/展开钮叠在幽灵序号的中心：序号是版面锚点，钮是它的操作件——
    钮垫一层纸色把序号「冲压」出一个锁扣位，叠压读作刻意而非穿模 */
-.section-heading .section-heading-toggle { position: absolute; right: 24px; bottom: 16px; padding: var(--space-2) var(--space-3); border: 1px solid var(--ink); background: var(--paper); color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .08em; cursor: pointer; transition: color .15s, border-color .15s; }
+/* 收起/展开钮叠在幽灵序号上：纯文字态（无框无底）——拥有者拍板，文字直接
+   压在描边序号上就是想要的锁扣感 */
+.section-heading .section-heading-toggle { position: absolute; right: 24px; bottom: 16px; padding: var(--space-1) var(--space-2); border: 0; background: transparent; color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .06em; cursor: pointer; }
 .section-heading .section-heading-toggle:hover { color: var(--ink); }
 .section-heading .section-heading-toggle::after { content: " ▾"; transition: transform .15s; }
 .catalog-section.is-collapsed .section-heading { margin-bottom: 0; }
