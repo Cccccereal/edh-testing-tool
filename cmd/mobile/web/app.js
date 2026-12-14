@@ -2173,7 +2173,7 @@ function renderDeckSummary(payload) {
     .filter(([id]) => id !== 'commander' && totals.has(id))
     .map(([id, label]) => `<li><span>${label}</span><strong>${totals.get(id)}</strong></li>`).join('');
 
-  // 缺什么只列没达标的指标；都达标就说一句达标
+  // 缺什么只列有偏差的指标；无偏差就说一句构筑偏差为零（语气见宪法）
   const facts = [];
   const bracket = payload.results?.edhpowerlevel?.metrics?.evaluated_bracket ?? payload.results?.commandersalt?.metrics?.evaluated_bracket;
   if (bracket !== undefined && bracket !== null) facts.push(`Bracket ${formatNumber(bracket, 0)}`);
@@ -2181,7 +2181,7 @@ function renderDeckSummary(payload) {
   for (const metric of metrics) {
     if (Number(metric.gap) > 0) facts.push(`${metric.label} ${metric.actual}/${metric.target}`);
   }
-  if (metrics.length && !metrics.some((metric) => Number(metric.gap) > 0)) facts.push('构筑指标已达标');
+  if (metrics.length && !metrics.some((metric) => Number(metric.gap) > 0)) facts.push('构筑偏差为零');
   const factsHtml = facts.map((text) => `<span>${escapeHTML(text)}</span>`).join('');
   const empty = !name || name === '—';
 
@@ -2371,7 +2371,7 @@ function renderVerdict(payload) {
     // 构筑概览的「偏差」数字
     clauses.push(`<strong>${gaps.map((metric) => escapeHTML(metric.label)).join('</strong>、<strong>')}</strong>较少`);
   } else if (metrics.length) {
-    clauses.push('六类构筑件全部达标');
+    clauses.push('六类构筑件无偏差');
   }
   const mb = payload.manabase;
   if (mb && Number.isFinite(Number(mb.land_delta))) {
