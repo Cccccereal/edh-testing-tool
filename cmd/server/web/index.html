@@ -13,7 +13,7 @@
   </script>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/powerlevel-text-regular.woff2?v=2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=64">
+  <link rel="stylesheet" href="/styles.css?v=68">
 
 </head>
 <body>
@@ -310,7 +310,7 @@
             <button type="button" class="deck-view-button is-active" data-deck-view="list" aria-pressed="true">文字</button>
             <button type="button" class="deck-view-button" data-deck-view="grid" aria-pressed="false">图像</button>
           </div>
-          <button id="deck-pane-close" class="ghost-button" type="button" data-deck-pane-close aria-label="收起牌表侧栏">收起</button>
+          <button id="deck-pane-close" class="ghost-button" type="button" data-deck-pane-close aria-label="收起牌表侧栏"><span aria-hidden="true">▶</span></button>
         </div>
       </div>
       <div id="editor-toolbar" class="editor-toolbar">
@@ -322,8 +322,10 @@
           <button id="editor-add-submit" class="ghost-button" type="button">添加</button>
         </div>
         <div class="editor-actions">
-          <button id="editor-undo" class="ghost-button ghost-button--quiet" type="button" disabled>撤销</button>
-          <button id="editor-redo" class="ghost-button ghost-button--quiet" type="button" disabled>重做</button>
+          <div class="segmented">
+            <button id="editor-undo" type="button" disabled>撤销</button>
+            <button id="editor-redo" type="button" disabled>重做</button>
+          </div>
           <button id="editor-save-version" class="ghost-button" type="button" title="把当前牌表拍个本地快照，刷新后仍在，可从「版本」面板载回">存个快照</button>
           <button id="editor-export" class="ghost-button" type="button">导出牌表</button>
           <button id="editor-versions-toggle" class="ghost-button ghost-button--quiet" type="button">版本</button>

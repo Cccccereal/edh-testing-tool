@@ -3439,7 +3439,7 @@ function renderVersionsList() {
   editorVersionsList.innerHTML = versions.map((version, index) => `
     <div class="editor-version">
       <div><strong>${escapeHTML(version.name || '未命名')}</strong><small>${new Date(version.savedAt).toLocaleString('zh-CN')} · ${(version.cards || []).reduce((sum, item) => sum + (item.quantity || 0), 0)} 张</small></div>
-      <div class="editor-version-actions">
+      <div class="editor-version-actions segmented">
         <button type="button" data-load-version="${index}">载入</button>
         <button type="button" data-delete-version="${index}">删除</button>
       </div>

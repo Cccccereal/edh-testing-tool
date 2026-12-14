@@ -888,6 +888,9 @@ html { overflow-x: clip; }
 .deck-pane-head h2 { margin: var(--space-2) 0 0; }
 .deck-pane-head p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .deck-pane-actions { display: flex; align-items: center; gap: var(--space-3); flex: 0 0 auto; }
+/* 收起 = 右向三角包（替代冗余的文字按钮）：closed 朝右即收拢方向 */
+.deck-pane-head [data-deck-pane-close] { padding: var(--space-2); border: 0; background: transparent; color: var(--muted); font-size: var(--text-md); line-height: 1; cursor: pointer; transition: color .15s; }
+.deck-pane-head [data-deck-pane-close]:hover { color: var(--ink); }
 /* 视图切换（文字 / 图像）：与推荐区的 Tab 胶囊同一套外观 */
 .deck-view-toggle { display: inline-flex; gap: var(--space-4); }
 .deck-view-button { padding: var(--space-1) 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: var(--text-sm); font-weight: 600; cursor: pointer; transition: color .15s; }
@@ -895,9 +898,12 @@ html { overflow-x: clip; }
 .deck-view-button.is-active { color: var(--ink); border-bottom-color: var(--accent); }
 .deck-view-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* 宽屏双列：分析列在左、牌表栏在右。栏体吸顶 + 内部滚动，页面滚动时停在
-   原位；一条发丝线分隔，不再是带底色的面板 */
+   原位；一条发丝线分隔，不再是带底色的面板。
+   侧栏打开时封面上的健康分/张数 meta 会被右栏截断——这个状态下直接隐藏
+   （用户拍板：这些信息在关掉侧栏的完整封面里本来就看得见） */
 @media (min-width: 1200px) {
   body.deck-pane-open #results-view { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 56px; align-items: start; }
+  body.deck-pane-open :is(.deck-health-badge, #deck-colors, #deck-meta, #deck-score-note) { display: none; }
   body.deck-pane-open .deck-pane { position: sticky; top: calc(var(--nav-h, 55px) + 20px); max-height: calc(100vh - var(--nav-h, 55px) - 36px); overflow-y: auto; overscroll-behavior: contain; margin-top: var(--space-8); border-left: 1px solid var(--hairline); padding: var(--space-1) 0 var(--space-2) var(--space-6); }
 }
 /* 窄屏整页：与输入页/结果页平级，返回键（导航左上）或 Esc 回结果页 */
@@ -1129,15 +1135,21 @@ html { overflow-x: clip; }
 }
 .editor-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) 0 0; border-top: 1px solid var(--hairline); background: transparent; }
 .editor-add-row { display: flex; gap: var(--space-2); flex: 1 1 260px; }
-.editor-add-field { position: relative; flex: 1; }
+.editor-add-field { position: relative; flex: 1; display: flex; }
+.editor-add-field input { flex: 1; min-width: 0; }
 .editor-add-row input { width: 100%; flex: 1; padding: var(--space-3) var(--space-3); border: 1px solid #555a50; color: var(--ink); background: var(--surface-well); font: 14px var(--font-ui); }
 .editor-add-row input:focus { outline: 0; border-color: var(--accent); }
 .editor-add-suggestions { position: absolute; z-index: var(--z-pop); top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: var(--space-2); list-style: none; background: var(--surface-deep); border: 1px solid var(--line); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); max-height: 260px; overflow-y: auto; }
 .editor-add-suggestions li { padding: var(--space-2) var(--space-3); color: var(--ink); font: 14px var(--font-ui); cursor: pointer; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-add-suggestions li:hover, .editor-add-suggestions li.active { background: var(--accent); color: var(--accent-ink); }
-.editor-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.editor-actions .ghost-button { padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
-.editor-actions .ghost-button:disabled { opacity: .45; cursor: not-allowed; }
+/* 工具栏五钮：去框、水平一行——撤销|重做 连对（中间发丝 |），其余文字钮；
+   悬停墨色洗底、按压下沉 1px（按压感 = 确认按到了哪一枚） */
+.editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.editor-actions .ghost-button { padding: var(--space-2) var(--space-3); min-height: 36px; border: 0; background: transparent; font-size: var(--text-sm); }
+.editor-actions .ghost-button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.editor-actions .ghost-button:active { transform: translateY(1px); background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.editor-actions .ghost-button:disabled { opacity: .45; cursor: not-allowed; transform: none; background: transparent; }
+#editor-redo { border-left: 1px solid var(--hairline); }
 .editor-dirty-note { margin: var(--space-3) 0 0; padding: var(--space-1) 0 var(--space-1) var(--space-3); border-left: 2px solid var(--orange); color: #ffc0b5; font-size: var(--text-sm); line-height: 1.5; }
 .editor-versions-panel { margin-top: var(--space-3); padding: var(--space-4) 0 0; border: 0; background: transparent; }
 .editor-versions-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-3); }
@@ -1147,15 +1159,24 @@ html { overflow-x: clip; }
 .editor-version > div:first-child { display: grid; gap: var(--space-1); }
 .editor-version strong { font-size: var(--text-md); }
 .editor-version small { color: var(--muted); font-size: var(--text-xs); }
-/* 快照操作钮：面板的主操作给 L1 描边控件态（可按感），删除悬停转警示橙 */
-.editor-version-actions { display: flex; gap: var(--space-2); flex: 0 0 auto; }
-.editor-version-actions button { padding: var(--space-1) var(--space-3); border: 1px solid var(--line); border-radius: var(--r-control); color: var(--muted); background: transparent; font: 600 var(--text-sm) var(--font-ui); cursor: pointer; transition: color .15s, border-color .15s; }
-.editor-version-actions button:hover { border-color: var(--ink); color: var(--ink); }
-.editor-version-actions button:last-child:hover { border-color: var(--orange); color: var(--orange); }
+/* 分段控件：成对/成组的相邻动作共用一框（框画一次、共边分隔），按压下沉 1px。
+   独立命令仍各自成框（撤销/重做、载入/删除是「同一对象的两个动作」才连体） */
+.segmented { display: flex; width: max-content; border: 1px solid var(--line); border-radius: var(--r-control); overflow: hidden; }
+.segmented button { padding: var(--space-1) var(--space-3); border: 0; color: var(--muted); background: transparent; font: 600 var(--text-sm) var(--font-ui); cursor: pointer; transition: color .15s, background .15s; }
+.segmented button + button { border-left: 1px solid var(--line); }
+.segmented button:hover:not(:disabled) { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.segmented button:active:not(:disabled) { color: var(--ink); background: color-mix(in srgb, var(--ink) 12%, transparent); transform: translateY(1px); }
+.segmented button:disabled { opacity: .45; cursor: default; }
+/* 快照行：删除恒用账本红，防止与载入误触 */
+.editor-version-actions button:last-child { color: var(--orange); }
+.editor-version-actions button:last-child:hover { background: color-mix(in srgb, var(--orange) 10%, transparent); }
+.editor-version-actions button:last-child:active { color: var(--orange); background: color-mix(in srgb, var(--orange) 22%, transparent); }
 .editor-empty { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .card-edit-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0px; border-top: 1px solid var(--hairline); background: transparent; }
 .card-edit-controls button { flex: 1; padding: var(--space-2) 0; border: 0; color: var(--muted); background: transparent; font-size: 15px; font-weight: 800; line-height: 1; transition: color .15s, background .15s; }
 .card-edit-controls button:hover { color: var(--accent-ink); background: var(--accent); }
+.card-edit-controls button + button { border-left: 1px solid var(--hairline); }
+.card-edit-controls button:active { transform: translateY(1px); filter: brightness(.92); }
 /* 侧栏里 +/− 行与卡面同宽、固定高度：不再随卡名长短上下浮动。 */
 .deck-pane .card-edit-controls { width: 100%; box-sizing: border-box; height: 36px; grid-template-rows: 36px; align-items: stretch; }
 .deck-pane .card-edit-controls button { height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
@@ -1190,8 +1211,14 @@ html { overflow-x: clip; }
 .mana-s { width: 17px; height: 17px; flex: none; vertical-align: -3px; }
 .mana-s-row { display: inline-flex; gap: var(--space-1); }
 /* 文字行里的 +/− 是行尾两枚小方钮（卡图网格里才是牌下方的整条控件） */
-.deck-pane .deck-row .card-edit-controls { width: auto; height: auto; flex: 0 0 auto; grid-template-rows: none; gap: var(--space-1); padding-left: var(--space-2); border-top: 0; border-left: 1px solid var(--hairline); }
-.deck-pane .deck-row .card-edit-controls button { width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-control); }
+.deck-pane .deck-row .card-edit-controls { width: auto; height: auto; flex: 0 0 auto; grid-template-rows: none; gap: 0; padding-left: var(--space-2); border-top: 0; border-left: 1px solid var(--hairline); }
+/* +/- 连体：去单钮框，中间一道发丝 | 分隔；悬停 accent 洗底、按压下沉加深——
+   按压感用来确认具体按到了哪一枚（用户方向：线优于盒） */
+.deck-pane .deck-row .card-edit-controls button { width: 32px; height: 100%; padding: 0 var(--space-2); border: 0; background: transparent; transition: background .12s, color .12s; }
+.deck-pane .deck-row .card-edit-controls button + button { border-left: 1px solid var(--hairline); }
+.deck-pane .deck-row .card-edit-controls { border-right: 1px solid var(--hairline); }
+.deck-pane .deck-row .card-edit-controls button:hover { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.deck-pane .deck-row .card-edit-controls button:active { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 38%, transparent); transform: translateY(1px); }
 :root.light-mode .deck-pane .deck-row .card-edit-controls button { border-color: #a5a094; }
 @media (max-width: 560px) {
   /* 窄屏一行放不下「数量 + 牌名 + 费用 + 控件」：费用折到牌名下方第二行；
@@ -1227,8 +1254,7 @@ html { overflow-x: clip; }
 .card-faces { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); background: transparent; }
 .card-faces button { border: 0; padding: var(--space-2); color: var(--muted); background: transparent; font-size: 11px; overflow-wrap: anywhere; border-radius: var(--r-control); transition: color .15s, background .15s; }
 :root.light-mode .card-faces button { background: transparent; }
-.card-faces button:hover, .card-faces button.active { color: #11130d; background: var(--blue); }
-:root.light-mode .card-faces button:hover, :root.light-mode .card-faces button.active { color: #f6f4ee; background: var(--blue); }
+.card-faces button:hover, .card-faces button.active { color: var(--ink); background: color-mix(in srgb, var(--blue) 12%, transparent); box-shadow: inset 0 -2px 0 var(--blue); }
 /* 移动端长文本出框守卫：窄屏双列网格里最容易出框的是无空格长串——卡名、
    组合名、EDHREC 分组标题、指标卡列表、悬停预览文本。允许在任意字符处
    断行（overflow-wrap: anywhere），元素仍由各自的 min-width:0 网格约束。 */
@@ -1267,9 +1293,8 @@ html { overflow-x: clip; }
 }
 .card-zoom-panel img { width: min(420px, 100%); aspect-ratio: 488 / 680; object-fit: contain; border-radius: var(--r-card); background: #14150f; box-shadow: var(--shadow-hard); }
 /* 关闭钮：真模态要有看得见的出口（背板点击对键盘用户不可达） */
-.card-zoom-close { position: absolute; top: -4px; right: -4px; z-index: 1; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: rgba(14, 16, 13, .82); color: var(--ink); font-size: 17px; line-height: 1; }
+.card-zoom-close { position: absolute; top: var(--space-2); right: var(--space-2); z-index: 1; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-control); background: transparent; color: var(--muted); font-size: 16px; line-height: 1; }
 .card-zoom-close:hover { border-color: var(--ink); color: var(--ink); }
-:root.light-mode .card-zoom-close { background: rgba(246, 244, 238, .92); }
 .card-zoom-panel span { color: var(--ink); font-weight: 700; font-size: var(--text-base); text-align: center; }
 /* 卡名是放大层的标题：display 字体收尾（模态是页面的舞台，卡名值得字阶） */
 #card-zoom-name { font-family: var(--font-display); font-size: 22px; font-weight: 780; letter-spacing: -.01em; line-height: 1.15; }
@@ -1281,6 +1306,7 @@ html { overflow-x: clip; }
 .card-zoom-panel #card-zoom-faces { width: min(420px, 100%); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .card-zoom-panel #card-zoom-faces button { padding: var(--space-2); font-size: var(--text-sm); font-weight: 600; }
 .card-zoom-panel #card-zoom-faces button + button { border-left: 1px solid var(--line); }
+.card-zoom-panel #card-zoom-faces button:active { filter: brightness(.92); }
 /* Zoom button on builder candidates and commander preview */
 .card-zoom-button { position: absolute; top: 8px; right: 8px; z-index: 1; width: 34px; height: 34px; padding: 0; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; background: rgba(14,16,13,.82); color: #fff; font-size: var(--text-base); line-height: 1; cursor: pointer; display: grid; place-items: center; transition: background .15s; }
 .card-zoom-button:hover { background: var(--accent); color: var(--accent-ink); }
@@ -1387,7 +1413,6 @@ html { overflow-x: clip; }
 :root.light-mode .builder-commander-box-item .builder-candidate-placeholder { background: var(--surface-deep); }
 :root.light-mode .builder-chosen-remove { background: var(--surface-2); border-color: #a5a094; }
 :root.light-mode .editor-add-row input { border-color: #a5a094; }
-:root.light-mode .editor-version { background: var(--surface); }
 :root.light-mode .card-edit-controls button { background: transparent; }
 :root.light-mode .provider-error { color: #d9351c; }
 
@@ -1674,6 +1699,7 @@ html { overflow-x: clip; }
   cursor: pointer;
 }
 .cp-mini:hover { border-color: var(--accent); color: var(--accent); }
+.cp-mini:active { background: color-mix(in srgb, var(--accent) 16%, transparent); transform: translateY(1px); }
 .entry-link {
   padding: var(--space-2) 0;
   border: 0;
