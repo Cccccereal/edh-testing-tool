@@ -1216,7 +1216,6 @@ html { overflow-x: clip; }
    按压感用来确认具体按到了哪一枚（用户方向：线优于盒） */
 .deck-pane .deck-row .card-edit-controls button { width: 32px; height: 100%; padding: 0 var(--space-2); border: 0; background: transparent; transition: background .12s, color .12s; }
 .deck-pane .deck-row .card-edit-controls button + button { border-left: 1px solid var(--hairline); }
-.deck-pane .deck-row .card-edit-controls { border-right: 1px solid var(--hairline); }
 .deck-pane .deck-row .card-edit-controls button:hover { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .deck-pane .deck-row .card-edit-controls button:active { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 38%, transparent); transform: translateY(1px); }
 :root.light-mode .deck-pane .deck-row .card-edit-controls button { border-color: #a5a094; }
