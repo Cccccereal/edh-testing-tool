@@ -2375,10 +2375,10 @@ function renderVerdict(payload) {
   }
   const mb = payload.manabase;
   if (mb && Number.isFinite(Number(mb.land_delta))) {
-    // 判词说用户视角的话：「目标」「颜色来源」是内部指标黑话——地数用「推荐」
-    // （法力区块里正好有推荐地数托底），颜色说「够用/偏紧」而非「来源齐」
+    // 判词说用户视角的话：「目标」「颜色来源」是内部指标黑话——地数用「测算」
+    // （法力区块里正好有测算地数托底，Karsten 回归是算出来的不是拍脑袋推荐），颜色说「够用/偏紧」而非「来源齐」
     const delta = Number(mb.land_delta);
-    const landWord = delta >= -1 ? '地数充足' : delta >= -2 ? '地数略少于推荐' : '地数明显偏少';
+    const landWord = delta >= -1 ? '地数充足' : delta >= -2 ? '地数略少于测算' : '地数明显偏少';
     const findings = Array.isArray(mb.color_findings) ? mb.color_findings : [];
     const shortColors = findings
       .filter((finding) => Number(finding.required_sources) - Number(finding.actual_sources) > 0).length;
@@ -2424,7 +2424,7 @@ function renderManabase(manabase) {
 
   const landDeltaLabel = {
     healthy: '地数充足',
-    warn: '略少于推荐',
+    warn: '略少于测算',
     short: '地数较少'
   }[deltaClass];
 
@@ -2521,7 +2521,7 @@ function renderManabase(manabase) {
   container.innerHTML = `
     <div class="manabase-hero">
       <div class="manabase-land-stat"><span>实际地数</span><strong>${Number.isFinite(actual) ? actual : '—'}</strong></div>
-      <div class="manabase-land-stat"><span>推荐地数</span><strong>${Number.isFinite(target) ? formatNumber(target, 1) : '—'}</strong></div>
+      <div class="manabase-land-stat"><span>测算地数</span><strong>${Number.isFinite(target) ? formatNumber(target, 1) : '—'}</strong></div>
       <div class="manabase-land-stat ${deltaClass}"><span>偏差</span><strong>${deltaText}</strong><small>${landDeltaLabel}</small></div>
     </div>
     <p class="manabase-formula">平均法术力值 <strong>${avgMv}</strong> · 地牌/抽牌信用 <strong>${ramp}</strong> · 快法力 <strong>${fastMana}</strong></p>
