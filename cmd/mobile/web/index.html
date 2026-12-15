@@ -13,7 +13,7 @@
   </script>
   <link rel="preload" href="/fonts/powerlevel-display-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/powerlevel-text-regular.woff2?v=2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=72">
+  <link rel="stylesheet" href="/styles.css?v=76">
 
 </head>
 <body>
@@ -248,6 +248,7 @@
       <!-- 导语（standfirst）：一句话判词，由 app.js 按当前 payload 拼装 -->
       <section id="verdict" class="verdict" hidden>
         <span class="verdict-eyebrow">The Verdict</span>
+        <p id="verdict-lead" class="verdict-lead" hidden></p>
         <p id="verdict-text"></p>
       </section>
       <div id="warning" class="warning" hidden></div>
@@ -270,17 +271,16 @@
         </article>
       </div>
       <section id="manabase-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="manabase-section" aria-expanded="true" role="button" tabindex="0"><h2>Manabase</h2><p class="section-note">地张数、法术力曲线与六色供给</p><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="manabase-section" aria-expanded="true" role="button" tabindex="0"><h2>Manabase</h2><p id="manabase-note" class="section-note">地张数、法术力曲线与六色供给</p><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="manabase-content" class="manabase-content"></div>
       </section>
       <section id="construction-section" class="catalog-section" hidden>
-        <div class="section-heading toggleable" data-section-toggle data-section="construction-section" aria-expanded="true" role="button" tabindex="0"><h2>The Build</h2><p class="section-note">六类构筑件的实际数量与目标缺口</p><button type="button" class="section-heading-toggle">收起</button></div>
+        <div class="section-heading toggleable" data-section-toggle data-section="construction-section" aria-expanded="true" role="button" tabindex="0"><h2>The Build</h2><p id="construction-note" class="section-note">六类构筑件的实际数量与目标缺口</p><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="construction-metrics" class="construction-grid"></div>
       </section>
       <section id="impact-section" class="catalog-section" hidden>
         <div class="section-heading toggleable" data-section-toggle data-section="impact-section" aria-expanded="true" role="button" tabindex="0"><h2>Card Impact</h2><p class="section-note">每张牌的单份权值与费用分布</p><button type="button" class="section-heading-toggle">收起</button></div>
         <div id="impact-chart" class="impact-chart"></div>
-        <p class="impact-hint">左上 = 最超值的牌；颜色含义见图例</p>
       </section>
       <section id="combo-section" class="catalog-section" hidden>
         <div class="section-heading toggleable" data-section-toggle data-section="combo-section" aria-expanded="true" role="button" tabindex="0"><h2>Combos</h2><p class="section-note">已成型组合与差一张的补全</p><button type="button" class="section-heading-toggle">收起</button></div>
@@ -295,6 +295,8 @@
         <div id="recommendation-tabs" class="recommendation-tabs" hidden role="tablist" aria-label="推荐视图"></div>
         <div id="recommendation-list" class="recommendation-grid"></div>
       </section>
+      <!-- 刊尾（印刷版权页的最小形态）：口径版本 + 数据来源 + 生成日期 -->
+      <footer id="report-colophon" class="report-colophon" hidden><p id="report-colophon-text"></p></footer>
     </section>
     <aside id="deck-pane" class="deck-pane scroll-shadow" hidden role="region" aria-labelledby="deck-pane-title">
       <div class="deck-pane-head">
@@ -375,8 +377,8 @@
   </div>
   <p id="app-version" class="app-version" hidden></p>
   <div id="toast-region" aria-live="polite" aria-label="通知"></div>
-  <script src="/config.js?v=4"></script>
-  <script src="/app.js?v=38" defer></script>
+  <script src="/config.js?v=7"></script>
+  <script src="/app.js?v=50" defer></script>
   <script>document.querySelector('#editor-versions-close').addEventListener('click', () => { document.querySelector('#editor-versions-panel').hidden = true; });</script>
 </body>
 </html>

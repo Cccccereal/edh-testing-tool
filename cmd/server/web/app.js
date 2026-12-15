@@ -2216,7 +2216,7 @@ function renderDeckSummary(payload) {
   if (bracket !== undefined && bracket !== null) facts.push(`Bracket ${formatNumber(bracket, 0)}`);
   const metrics = payload.construction_report?.metrics || [];
   for (const metric of metrics) {
-    if (Number(metric.gap) > 0) facts.push(`${metric.label} ${metric.actual}/${metric.target}`);
+    if (Number(metric.gap) > 0) facts.push(`${metricLabel(metric)} ${metric.actual}/${metric.target}`);
   }
   if (metrics.length && !metrics.some((metric) => Number(metric.gap) > 0)) facts.push('构筑偏差为零');
   const factsHtml = facts.map((text) => `<span>${escapeHTML(text)}</span>`).join('');
@@ -2280,6 +2280,43 @@ if (rulesPanel) {
   });
 }
 
+// 刊名口径（四审后与拥有者对齐）：大字 = Moxfield 卡组名，文本录入没有卡组名
+// 才退主将名。meta 里的主将信息按「是否已被刊名覆盖」取舍，主将名只保留一个
+// 出处：
+//   - 无卡组名（大字就是主将名）→ meta 只留张数，不再重复主将
+//   - 卡组名已含主将短名（刊名 "Ria Ivor" + 主将 "Ria Ivor, Bane of Bladehold"）
+//     → 只补称号（"Bane of Bladehold · 100 张牌"）
+//   - 卡组名与主将无关（刊名 "Turbo Naus"）→ meta 给主将全名，主将信息不丢
+/** @param {{name: string, commanders: string[], card_count: number}} deck */
+function deckMetaText(deck) {
+  const commanderMeta = deck.commanders
+    .map((name) => {
+      if (!deck.name) return '';
+      const index = name.indexOf(', ');
+      const shortName = index > 0 ? name.slice(0, index) : name;
+      if (!deck.name.toLowerCase().includes(shortName.toLowerCase())) return name;
+      return index > 0 ? name.slice(index + 2) : '';
+    })
+    .filter(Boolean)
+    .join(' / ');
+  return `${commanderMeta ? `${commanderMeta} · ` : ''}${deck.card_count} 张牌`;
+}
+
+// 打印（三审后 C4）：打印前展开所有折叠（账本行、类型分组、组合细节），
+// 打完恢复原状——否则印出来的报告缺掉收起态里的卡列表
+window.addEventListener('beforeprint', () => {
+  document.querySelectorAll('details:not([open])').forEach((details) => {
+    details.setAttribute('data-print-open', '');
+    details.setAttribute('open', '');
+  });
+});
+window.addEventListener('afterprint', () => {
+  document.querySelectorAll('details[data-print-open]').forEach((details) => {
+    details.removeAttribute('open');
+    details.removeAttribute('data-print-open');
+  });
+});
+
 function renderDeckHeader(commanders, payload) {
   // 报头带：刊号行 = 张数 + 分析日期（本机时钟），像期刊的期号一样标注这一期
   const reportHead = document.querySelector('.deck-report-head');
@@ -2309,7 +2346,7 @@ function render(payload) {
   const editorCompare = document.querySelector('#editor-compare');
   if (editorCompare) editorCompare.hidden = false;
   document.querySelector('#deck-name').textContent = payload.deck.name || payload.deck.commanders.join(' / ');
-  document.querySelector('#deck-meta').textContent = `${payload.deck.commanders.join(' / ')} · ${payload.deck.card_count} 张牌`;
+  document.querySelector('#deck-meta').textContent = deckMetaText(payload.deck);
   renderProvider('salt', payload.results.commandersalt, [
     ['salt', 'Salt'], ['combo', 'Combo'], ['synergy', 'Synergy'], ['threat', 'Threat']
   ]);
@@ -2334,6 +2371,16 @@ function render(payload) {
   currentDeckText = payload.canonical_decklist || buildDeckText(currentDeckCards);
   renderHealth(payload.health);
   renderVerdict(payload);
+  // 刊尾（三审后 C2）：口径版本 + 数据来源 + 生成日期——印刷版权页的最小形态。
+  // 口径跟内部实现走：bracket 规则表换规格时记得同步这行
+  const colophon = document.querySelector('#report-colophon');
+  if (colophon) {
+    const now = new Date();
+    const stamp = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
+    document.querySelector('#report-colophon-text').textContent =
+      `评分口径：Commander Brackets Beta（2026-12-14 官方规格） · 数据来源：Scryfall / EDH Power Level / CommanderSalt / Commander Spellbook / EDHREC · 生成于 ${stamp}`;
+    colophon.hidden = false;
+  }
   renderDeckHeader((payload.deck_cards || []).filter((item) => item.commander), payload);
   deckIdeas = { keywords: payload.recommendation_keywords || [], commander: (payload.deck.commanders || [])[0] || '' };
   renderDeckIdeaLine();
@@ -2384,49 +2431,135 @@ function renderHealth(health) {
   </span>`;
 }
 
-// 导语判词：把散在各区块里的结论拼成一句话（印刷报告的 standfirst）——
-// Bracket 走向、最大的构筑缺口、法术力供给。数据缺失的子句整段跳过，
-// 一个子句都凑不出来时整块隐藏。只做陈述，不打分不评价。
+// —— 报告话术：定义处统一在 config.js 的 copy 段（用户随手可改，docs/copywriting.md
+// 有逐条说明）——这里只负责取用：{key} 占位符实填、labels 覆盖服务端指标名。
+// config 缺某条时回退到传入的内置文案，保证旧缓存/半份配置不至于开天窗
+function copyText(path, fallback) {
+  const source = (window.PL_CONFIG && window.PL_CONFIG.copy) || {};
+  const value = path.split('.').reduce((node, key) => (node == null ? undefined : node[key]), source);
+  return typeof value === 'string' && value.length ? value : fallback;
+}
+
+function fillTemplate(template, vars) {
+  return String(template).replace(/\{(\w+)\}/g, (match, key) => (vars && vars[key] !== undefined ? String(vars[key]) : match));
+}
+
+// 服务端指标名可被 config 的 copy.labels.{id} 改名（如 wincon: '胜负手' → '赢法'）；
+// 留空或缺省时用服务端原名
+function metricLabel(metric) {
+  return copyText(`labels.${metric.id}`, metric.label);
+}
+
+// —— 报告开口说结论：导语与区块副题共用的取数（只陈述，不评价） ——
+// 胜负手的口径（拥有者反馈）：牌面胜负 / 制胜组合 / 大直伤三类满足其一即有
+// 取胜路线，没有「差几张取胜」这回事——有货就不进「缺」的口吻；三类全空
+// （挂零）才是值得开口的真发现
+/** @param {Array<{id?: string, label: string, actual: number, gap: number}>} metrics */
+function constructionFindings(metrics) {
+  const gaps = (Array.isArray(metrics) ? metrics : []).filter((metric) => Number(metric.gap) > 0);
+  // 胜负手一律不进「缺」的池子（两类分支见下）：有货 = 有路线，不叫缺；
+  // 挂零 = 没有取胜路线，是比差几张更要紧的事，由 winconEmpty 单独开口
+  const top = gaps
+    .filter((metric) => metric.id !== 'wincon')
+    .sort((a, b) => Number(b.gap) - Number(a.gap))[0] || null;
+  const winconEmpty = gaps.some((metric) => metric.id === 'wincon' && Number(metric.actual) === 0);
+  return { hasGaps: gaps.length > 0, top, winconEmpty };
+}
+
+// 导语判词（印刷报告的 standfirst）：上文导语段用完整句子陈述「坐哪一档、
+// 缺口最深是什么、法术力供给」，句式固定、数字实填，只陈述不评价；下面一行
+// 保留原来的定性短句当数据行。数据缺失的子句整段跳过，全部凑不出来时整块隐藏。
 /** @param {Analysis} payload */
 function renderVerdict(payload) {
   const host = document.querySelector('#verdict');
+  const lead = document.querySelector('#verdict-lead');
   const text = document.querySelector('#verdict-text');
   if (!host || !text) return;
   const clauses = [];
+  const leadParts = [];
   const edh = payload.results?.edhpowerlevel;
   if (edh?.status === 'success' && edh.metrics
     && edh.metrics.rules_bracket !== undefined && edh.metrics.evaluated_bracket !== undefined) {
-    clauses.push(`Bracket <strong>${formatNumber(edh.metrics.rules_bracket, 0)} → ${formatNumber(edh.metrics.evaluated_bracket, 0)}</strong>`);
+    const rules = formatNumber(edh.metrics.rules_bracket, 0);
+    const evaluated = formatNumber(edh.metrics.evaluated_bracket, 0);
+    clauses.push(`Bracket <strong>${rules} → ${evaluated}</strong>`);
+    // 导语的口音（拥有者两轮反馈）：初版「按官方卡牌限制…」「结合整副牌强度…」
+    // 每句先报口径再说结论，程序性开场白是最重的 AI 味；第二版「只压到」还是腔。
+    // 就说人话：按限制算几档、强度有几档、约对局报几档；只陈述不评价的底线不变
+    leadParts.push(Number(edh.metrics.evaluated_bracket) > Number(edh.metrics.rules_bracket)
+      ? fillTemplate(copyText('leadBracketHigher', '按卡牌限制算是 {rules} 档的牌，强度其实到了 {evaluated} 档，约对局报 {evaluated} 档就行。'), { rules, evaluated })
+      : fillTemplate(copyText('leadBracketSame', '限制和强度都在 {rules} 档，正常约就行。'), { rules }));
   }
   const metrics = Array.isArray(payload.construction_report?.metrics) ? payload.construction_report.metrics : [];
   const gaps = metrics
     .filter((metric) => Number(metric.gap) > 0)
     .sort((a, b) => Number(b.gap) - Number(a.gap))
     .slice(0, 2);
+  const finding = constructionFindings(metrics);
   if (gaps.length) {
     // 定性表述：本工具是参考评分不是验收模板——判词说「较少」，具体张数留给
     // 构筑概览的「偏差」数字
-    clauses.push(`<strong>${gaps.map((metric) => escapeHTML(metric.label)).join('</strong>、<strong>')}</strong>较少`);
+    clauses.push(`<strong>${gaps.map((metric) => escapeHTML(metricLabel(metric))).join('</strong>、<strong>')}</strong>较少`);
+    if (finding.winconEmpty) {
+      leadParts.push(fillTemplate(copyText('leadWinconEmpty', '取胜路线还没成型——牌面胜负、制胜组合、大直伤三类现在都空着。'), {}));
+    } else if (finding.top) {
+      leadParts.push(fillTemplate(copyText('leadGapTop', '构筑最缺{label}，还差 {gap}。'), { label: escapeHTML(metricLabel(finding.top)), gap: formatNumber(Number(finding.top.gap), 0) }));
+    }
   } else if (metrics.length) {
-    clauses.push('六类构筑件无偏差');
+    clauses.push(copyText('dataNoGaps', '六类构筑件无偏差'));
+    leadParts.push(copyText('leadNoGaps', '构筑上没有明显缺口。'));
   }
   const mb = payload.manabase;
   if (mb && Number.isFinite(Number(mb.land_delta))) {
-    // 判词说用户视角的话：「目标」「颜色来源」是内部指标黑话——地数用「测算」
-    // （法力区块里正好有测算地数托底，Karsten 回归是算出来的不是拍脑袋推荐），颜色说「够用/偏紧」而非「来源齐」
+    // 判词说用户视角的话：地数用「测算」（Karsten 回归是算出来的），颜色说「够用/偏紧」
     const delta = Number(mb.land_delta);
-    const landWord = delta >= -1 ? '地数充足' : delta >= -2 ? '地数略少于测算' : '地数明显偏少';
+    const landWord = delta >= -1 ? copyText('dataLandOk', '地数够用')
+      : delta >= -2 ? copyText('dataLandSlightly', '地比测算略少')
+        : copyText('dataLandShort', '地明显偏少');
     const findings = Array.isArray(mb.color_findings) ? mb.color_findings : [];
     const shortColors = findings
-      .filter((finding) => Number(finding.required_sources) - Number(finding.actual_sources) > 0).length;
-    const colorWord = findings.length ? (shortColors ? `${shortColors} 色法术力偏紧` : '颜色够用') : '';
+      .filter((finding) => Number(finding.required_sources) - Number(finding.actual_sources) > 0)
+      .map((finding) => MANA_NAMES[String(finding.color ?? '').toUpperCase()] || String(finding.color ?? ''))
+      .filter(Boolean);
+    const colorWord = findings.length ? (shortColors.length ? fillTemplate(copyText('dataColorShort', '{n}色法术力偏紧'), { n: shortColors.length }) : copyText('dataColorOk', '颜色够用')) : '';
     clauses.push([landWord, colorWord].filter(Boolean).join('、'));
+    // 数字只在缺地时才报（好消息不长篇），测算值 10–60 之外是回归外推值，不带
+    const actual = Number(mb.actual_lands);
+    const target = Number(mb.target_lands);
+    const saneTarget = Number.isFinite(target) && target >= 10 && target <= 60;
+    const bothOk = delta >= -1 && findings.length && !shortColors.length;
+    if (bothOk) {
+      leadParts.push(fillTemplate(copyText('leadManaBothOk', '地和颜色来源都够用。'), {}));
+    } else {
+      let landBit;
+      if (delta >= -1) {
+        landBit = copyText('leadLandOk', '地数比较充盈');
+      } else {
+        // 数值不合理（玩具牌表的回归外推值）时从模板剥掉（…对…）整段；
+        // {word} 是档位词（words.leadLandShort/Slightly），模板可自由挪位置
+        const key = delta >= -2 ? 'leadManaSlightly' : 'leadManaShort';
+        const word = copyText(delta >= -2 ? 'leadLandSlightly' : 'leadLandShort', delta >= -2 ? '比测算略少' : '明显偏少');
+        const fallback = `地${word}（{actual} 对 {target}）`;
+        const withNumbers = saneTarget && Number.isFinite(actual);
+        landBit = withNumbers
+          ? fillTemplate(copyText(key, fallback), { word, actual: formatNumber(actual, 1), target: formatNumber(target, 1) })
+          : fillTemplate(copyText(key, fallback).replace(/（[^）]*）/g, ''), { word });
+      }
+      const colorBit = findings.length && shortColors.length
+        ? fillTemplate(copyText('leadColorShort', '{colors}来源偏紧'), { colors: escapeHTML(shortColors.join('、')) })
+        : '';
+      leadParts.push([landBit, colorBit].filter(Boolean).join('；') + '。');
+    }
   }
-  if (!clauses.length) {
+  if (!clauses.length && !leadParts.length) {
     host.hidden = true;
     return;
   }
   text.innerHTML = `${clauses.join('；')}。`;
+  if (lead) {
+    lead.innerHTML = leadParts.join('');
+    lead.hidden = !leadParts.length;
+  }
   host.hidden = false;
 }
 
@@ -2451,6 +2584,19 @@ function renderManabase(manabase) {
   const ramp = Number(manabase.ramp_and_draw_under_three || 0);
   const fastMana = Number(manabase.fast_mana || 0);
   const findings = Array.isArray(manabase.color_findings) ? manabase.color_findings : [];
+  // 副题说结论（三审后 A1）：标题下的说明行从「这里有什么」换成「这里发现了什么」
+  const note = document.querySelector('#manabase-note');
+  if (note) {
+    const parts = [];
+    // 测算地数 10–60 之外是回归外推值，不带数字（同导语的护栏）
+    if (Number.isFinite(actual) && Number.isFinite(target) && target >= 10 && target <= 60) parts.push(fillTemplate(copyText('noteManabaseLand', '地数实测 {actual}，测算 {target}'), { actual: formatNumber(actual, 1), target: formatNumber(target, 1) }));
+    const shortColors = findings
+      .filter((finding) => Number(finding.required_sources) - Number(finding.actual_sources) > 0)
+      .map((finding) => MANA_NAMES[String(finding.color ?? '').toUpperCase()] || String(finding.color ?? ''))
+      .filter(Boolean);
+    if (findings.length) parts.push(shortColors.length ? fillTemplate(copyText('noteColorShort', '{colors}来源偏紧'), { colors: escapeHTML(shortColors.join('、')) }) : copyText('noteColorOk', '颜色来源够用'));
+    if (parts.length) note.textContent = parts.join('；');
+  }
   const costCounts = Array.isArray(manabase.cost_counts) ? manabase.cost_counts : [];
   const avgMvAll = Number(manabase.average_mana_value);
   const medianAll = Number(manabase.median_mana_value);
@@ -2549,6 +2695,7 @@ function renderManabase(manabase) {
           </div>
           <p class="manabase-curve-hint">点击柱子，看这一档的牌（统计非地牌）</p>
           <div class="manabase-curve">${rows}</div>
+          <p class="chart-caption">${escapeHTML(copyText('captionCurve', '图 1 · 法术力曲线——每档非地牌的张数，柱色区分永久物与法术'))}</p>
           ${statsKnown ? `<div class="manabase-stats">${statsHTML}</div>` : ''}
         </div>
         <div id="manabase-drill" class="manabase-drill"></div>
@@ -2613,6 +2760,18 @@ function renderConstructionReport(report, deckCards) {
   const container = document.querySelector('#construction-metrics');
   const metrics = Array.isArray(report?.metrics) ? report.metrics : [];
   section.hidden = !metrics.length;
+  // 副题说结论（三审后 A1）：给出缺口最深的一类，替代静态说明；
+  // 胜负手三类全空才算真发现（有货不叫缺，见 constructionFindings）
+  const note = document.querySelector('#construction-note');
+  if (note) {
+    const finding = constructionFindings(metrics);
+    const winconMetric = metrics.find((metric) => metric.id === 'wincon');
+    note.textContent = finding.winconEmpty
+      ? fillTemplate(copyText('noteConstructionWinconEmpty', '取胜路线还没成型（{label}三类皆空）'), { label: winconMetric ? metricLabel(winconMetric) : '胜负手' })
+      : finding.top
+        ? fillTemplate(copyText('noteConstructionTop', '缺口最深的是{label}，还差 {gap}'), { label: metricLabel(finding.top), gap: formatNumber(Number(finding.top.gap), 0) })
+        : copyText('noteNoGaps', '六类构筑件无偏差');
+  }
   const winconCombos = Number(report?.wincon_combo_count || 0);
   // 分类条目带缩略图与类型/费用：新玩家不认识英文名，靠图 + 悬停中文规则文本识别。
   // data-* 属性与牌表卡片同一套约定，悬停预览、点开大图、按需中文翻译直接复用。
@@ -2649,9 +2808,19 @@ function renderConstructionReport(report, deckCards) {
     } else if (metric.id === 'wincon' && winconCombos > 0) {
       split = ` <small class="construction-split">其中 ${Math.max(0, metric.actual - winconCombos)} 张牌 + ${winconCombos} 条制胜组合</small>`;
     }
+    // 账本行（三审后 B1）：名称 | 现有 / 参考 | 细条 | 缺口，一行发丝线台账。
+    // 口径说明（hint）移进展开态——收起的台账一眼扫完，说明属于「要看的时候」
     return `<details class="construction-metric ${metric.status}">
-      <summary><div><span>${escapeHTML(metric.label)}</span><strong>${metric.actual} / ${metric.target}</strong></div>${metric.hint ? `<em class="construction-hint">${escapeHTML(metric.hint)}</em>` : ''}<div class="construction-bar"><i data-pct="${percent}"></i></div><small>${metric.gap > 0 ? `偏差 ${metric.gap}${split}` : `已充分${split}`}</small></summary>
-      ${cards ? `<ul>${cards}</ul>` : '<p>没有识别到相关卡牌</p>'}
+      <summary class="construction-row">
+        <span class="construction-row-label">${escapeHTML(metricLabel(metric))}${split}</span>
+        <strong class="construction-row-count">${metric.actual} / ${metric.target}</strong>
+        <div class="construction-bar"><i data-pct="${percent}"></i></div>
+        <small class="construction-row-gap">${metric.gap > 0 ? `差 ${metric.gap}` : '已充分'}</small>
+      </summary>
+      <div class="construction-body">
+        ${metric.hint ? `<em class="construction-hint">${escapeHTML(metric.hint)}</em>` : ''}
+        ${cards ? `<ul>${cards}</ul>` : '<p>没有识别到相关卡牌</p>'}
+      </div>
     </details>`;
   };
   // 分组渲染（怎么赢 / 怎么运转 / 怎么应对 / 牌组主线）；旧缓存没有 groups 时平铺兜底
@@ -2706,7 +2875,7 @@ function comboCategoryBadge(combo) {
 // --- 单卡权值散点（原站 "Impact and CMC by Card" 的本地部署） ------------------
 // 每张牌一个点：横轴法术力值、纵轴冲击贡献（含份数）。双色印刷——点是墨灰，
 // 超均值的牌（单份权值 ≥ 均值）用牌组色点亮（这是牌组自己的信号，数据语义而非
-// chrome 上彩），显著低于均值一半的非地牌用警示橙标出拖后腿；地是基线（单份
+// chrome 上彩），显著低于均值一半的非地牌用警示橙标出（图例称「低于均值」）；地是基线（单份
 // 口径下齐落底部 2.0），不参与强调。虚线是均值 CMC 与均值单卡权值。纯 SVG 无
 // 依赖；hover 走全局卡牌预览（与牌表按（小写全名/正面名）联表取卡图与规则文本）。
 function impactEmphasis(point, perCopy, avgImpact) {
@@ -2735,34 +2904,43 @@ function renderCardImpacts(points, deckCards) {
 
   // 均值线与刻度口径：Y 轴按「单份权值」（总权值 ÷ 份数）作图——总权值会把
   // 40 张基本地顶成全场最大的点（2×40=80）趴在左上，把真信号全部淹没；
-  // 单份口径下基本地齐落在底部 2.0，"左上 = 最超值"恢复成立。均值 CMC
-  // 按（非地、含份数）；均线 = 总权值 / 总份数，即单份均值。
-  let cmcNum = 0, cmcDen = 0, impactTotal = 0, copies = 0, maxCmc = 0, maxPerCopy = 0;
+  // 单份口径下基本地齐落在底部 2.0，"左上 = 最超值"恢复成立。均值 CMC 与
+  // 均值权值都按（非地、含份数）——地是 2.0 的基线，混进权值均值会把参考线
+  // 拉低，让一批普通牌平白"超均值"变色（拥有者反馈），着色阈值与虚线同源。
+  let cmcNum = 0, cmcDen = 0, impactNum = 0, impactDen = 0, maxCmc = 0, maxPerCopy = 0;
   for (const point of points) {
     const qty = Number(point.quantity) || 1;
     const perCopy = (Number(point.impact) || 0) / qty;
-    copies += qty;
-    impactTotal += Number(point.impact) || 0;
     if (!point.is_land) {
       cmcNum += (Number(point.cmc) || 0) * qty;
       cmcDen += qty;
+      impactNum += perCopy * qty;
+      impactDen += qty;
     }
     maxCmc = Math.max(maxCmc, Number(point.cmc) || 0);
     maxPerCopy = Math.max(maxPerCopy, perCopy);
   }
   const avgCmc = cmcDen ? cmcNum / cmcDen : 0;
-  const avgImpact = copies ? impactTotal / copies : 0;
+  const avgImpact = impactDen ? impactNum / impactDen : 0;
 
   const W = 860, H = 470, L = 48, R = 18, T = 16, B = 42;
-  const xMax = Math.max(10, maxCmc);
+  // x 轴随数据收（批评家三审指出硬底 10 会让右半幅永远空着）——低费牌表不再
+  // 预留到 10 费；下限 4 保证极简牌表仍有可读的横轴。
+  const xMax = Math.max(maxCmc + 1, 4);
   const yMax = Math.max(1, maxPerCopy) * 1.06;
   const x = (cmc) => L + (cmc / xMax) * (W - L - R);
   const y = (v) => H - B - (v / yMax) * (H - T - B);
-  // 同坐标多点微散：按卡名哈希 ±5 视图单位偏移，基本地墙不叠成一个点。
+  // 同坐标多点微散：纵 ±9、横 ±3 视图单位（横移相对整个轴宽可忽略，不至于
+  // 误读费用），按卡名哈希取偏移——CMC 0 的地墙+零费神器不再叠成一个墨点。
   const jitter = (name) => {
     let h = 0;
     for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) % 997;
-    return (h / 997 - 0.5) * 10;
+    return (h / 997 - 0.5) * 18;
+  };
+  const jitterX = (name) => {
+    let h = 7;
+    for (const ch of String(name)) h = (h * 131 + ch.codePointAt(0)) % 991;
+    return (h / 991 - 0.5) * 6;
   };
 
   const parts = [];
@@ -2783,7 +2961,17 @@ function renderCardImpacts(points, deckCards) {
   parts.push(`<line x1="${x(avgCmc).toFixed(1)}" y1="${T}" x2="${x(avgCmc).toFixed(1)}" y2="${H - B}" class="impact-avg"/>`);
   parts.push(`<text x="${(x(avgCmc) + 6).toFixed(1)}" y="${T + 12}" class="impact-avg-label">均值 CMC ${formatNumber(avgCmc, 2)}</text>`);
   parts.push(`<line x1="${L}" y1="${y(avgImpact).toFixed(1)}" x2="${W - R}" y2="${y(avgImpact).toFixed(1)}" class="impact-avg"/>`);
-  parts.push(`<text x="${W - R - 6}" y="${(y(avgImpact) - 6).toFixed(1)}" text-anchor="end" class="impact-avg-label">均值权值 ${formatNumber(avgImpact, 1)}</text>`);
+  parts.push(`<text x="${W - R - 6}" y="${(y(avgImpact) - 6).toFixed(1)}" text-anchor="end" class="impact-avg-label">非地均值 ${formatNumber(avgImpact, 1)}</text>`);
+
+  // 图上直标（三审后 C1）：单份权值最高的三张非地牌直接写在点旁，报告不再全靠悬停读图
+  const labeledNames = new Set(
+    points
+      .filter((point) => !point.is_land)
+      .map((point) => ({ name: point.name, perCopy: (Number(point.impact) || 0) / (Number(point.quantity) || 1) }))
+      .sort((a, b) => b.perCopy - a.perCopy)
+      .slice(0, 3)
+      .map((item) => item.name)
+  );
 
   for (const point of points) {
     const card = byName.get(String(point.name).toLowerCase()) || {};
@@ -2791,25 +2979,29 @@ function renderCardImpacts(points, deckCards) {
     const totalImpact = Number(point.impact) || 0;
     const perCopy = totalImpact / qty;
     const radius = qty >= 3 ? 8 : qty === 2 ? 6.5 : 5;
-    const cx = x(Number(point.cmc) || 0);
+    const cx = x(Number(point.cmc) || 0) + jitterX(point.name);
     const cy = y(perCopy) + jitter(point.name);
     const previewSrc = cardPreviewImage(card) || '';
     const cardText = previewTextFor(card);
     const label = `${point.name}${qty > 1 ? ` ×${qty}` : ''} — 权值 ${formatNumber(perCopy, 1)}/份${qty > 1 ? `（合计 ${formatNumber(totalImpact, 1)}）` : ''} @ ${point.cmc} 费`;
     const emphasis = impactEmphasis(point, perCopy, avgImpact);
-    parts.push(`<g class="impact-dot${emphasis}" data-preview-src="${escapeHTML(previewSrc)}" data-preview-name="${escapeHTML(point.name)}" data-card-text="${escapeHTML(cardText)}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${radius}" opacity=".92"><title>${escapeHTML(label)}</title></circle></g>`);
+    // 透明度压到 .55：重叠处墨色自然加深（印刷的密度感），散开处单点仍清晰
+    parts.push(`<g class="impact-dot${emphasis}" data-preview-src="${escapeHTML(previewSrc)}" data-preview-name="${escapeHTML(point.name)}" data-card-text="${escapeHTML(cardText)}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${radius}" opacity=".55"><title>${escapeHTML(label)}</title></circle></g>`);
+    if (labeledNames.has(point.name)) {
+      parts.push(`<text x="${cx.toFixed(1)}" y="${(cy - radius - 7).toFixed(1)}" text-anchor="middle" class="impact-label">${escapeHTML(point.name)}</text>`);
+    }
   }
   parts.push(`<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" class="impact-axis">法术力值 →</text>`);
   parts.push(`<text x="14" y="${(T + H - B) / 2}" text-anchor="middle" class="impact-axis" transform="rotate(-90 14 ${(T + H - B) / 2})">权值 ↑</text>`);
 
-  // 图例只讲强调语义（牌类不再着色）：彩点=超均值，橙点=拖后腿，其余为墨灰。
+  // 图例只讲强调语义（牌类不再着色）：彩点=超均值，橙点=低于均值，其余为墨灰。
   const legend = `
     <span class="impact-legend-item is-over"><i></i>超均值</span>
-    <span class="impact-legend-item is-under"><i></i>拖后腿</span>`;
+    <span class="impact-legend-item is-under"><i></i>低于均值</span>`;
 
   container.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="单卡权值散点图：横轴法术力值，纵轴单份权值">${parts.join('')}</svg>
-    <div class="impact-legend">${legend}</div>`;
+    <p class="chart-caption">${escapeHTML(copyText('captionImpact', '图 2 · 单卡权值与费用分布——每点一张牌，横轴法术力值、纵轴单份权值；虚线为非地牌均值。'))}<span class="impact-legend">${legend}</span></p>`;
 }
 
 function renderCombos(combos, suggestions) {
@@ -2904,7 +3096,7 @@ function renderRecommendationView() {
     return `
       <section class="recommendation-group gap-recommendation-group${collapsed ? ' is-collapsed' : ''}" data-gap-id="${escapeHTML(metric.id || '')}" data-group-index="gap-${index}">
         <div class="recommendation-group-heading toggleable" role="button" tabindex="0" data-recommendation-toggle="gap-${index}">
-          <div><h3>${escapeHTML(metric.label || metric.id)}</h3></div>
+          <div><h3>${escapeHTML(metricLabel(metric))}</h3></div>
           <button type="button" class="section-heading-toggle" aria-label="${collapsed ? '展开' : '收起'}">${collapsed ? '展开' : '收起'}</button>
         </div>
         <div class="recommendation-row">${(metric.cards || []).map(renderRecommendedCard).join('')}</div>
@@ -3192,7 +3384,7 @@ function extractCompareMetrics(payload) {
   push('evaluated_bracket', '评估 Bracket', 0);
   push('salt', 'Salt', 1);
   const construction = (payload.construction_report?.metrics || [])
-    .map((metric) => ({ id: metric.id, label: metric.label, actual: metric.actual, target: metric.target }));
+    .map((metric) => ({ id: metric.id, label: metricLabel(metric), actual: metric.actual, target: metric.target }));
   return { rows, construction };
 }
 
@@ -3991,16 +4183,8 @@ function renderEDHBracketDetails(details) {
   const reasons = Array.isArray(details.rules_bracket_reasons)
     ? details.rules_bracket_reasons.map((reason) => String(reason ?? '').trim()).filter(Boolean)
     : [];
-  // 原文形如 "Recommended Bracket: 3. Minimum Bracket: 1."，两项各占一行。
-  // 逐行去掉行首的句点：只靠替换拆行的话，句点会单独落成一行 "."
-  const evaluatedReason = String(details.evaluated_bracket_reason ?? '')
-    .replace(/(Recommended Bracket:\s*\d+)/gi, '$1\n')
-    .replace(/(Minimum Bracket:\s*\d+)/gi, '$1\n')
-    .replace(/\.\s+(?=[A-Z])/g, '.\n')
-    .split('\n')
-    .map((line) => line.replace(/^\.+\s*/, '').trim())
-    .filter(Boolean)
-    .join('\n');
+  // 评估理由一行直陈（C3：串已在 score.go 落中文，无需再按英文句式拆行）
+  const evaluatedReason = String(details.evaluated_bracket_reason ?? '').trim();
   const counters = [
     ['Game Changers', Number(details.game_changers) || 0, details.game_changer_names || []],
     ['Fast Mana Game Changers', Number(details.fast_mana_game_changers) || 0, details.fast_mana_game_changer_names || []],
@@ -4008,14 +4192,17 @@ function renderEDHBracketDetails(details) {
     ['Extra Turns', Number(details.extra_turns) || 0, details.extra_turn_names || []],
     ['Mass Land Denial', Number(details.mass_land_denial) || 0, details.mass_land_denial_names || []]
   ];
-  const counterChips = counters.map(([label, value]) => `<span class="bracket-counter"><strong>${value}</strong><small>${escapeHTML(label)}</small></span>`).join('');
-  const enumerations = counters
+  // 零值不铺陈（三审后 A3）：只印触发的限项；五项全零时一行说明，不再排五个「0」
+  const fired = counters.filter(([, value]) => value > 0);
+  const counterChips = fired.map(([label, value]) => `<span class="bracket-counter"><strong>${value}</strong><small>${escapeHTML(label)}</small></span>`).join('');
+  const cleanLine = !fired.length ? '<p class="bracket-clean">五项限项计数全为零——规则 Bracket 未被限项抬升。</p>' : '';
+  const enumerations = fired
     .filter(([, , names]) => Array.isArray(names) && names.length)
     .map(([label, , names]) => {
       const list = names.map((name) => `<li>${escapeHTML(name)}</li>`).join('');
       return `<div class="bracket-enum"><span>${escapeHTML(label)}</span><ul>${list}</ul></div>`;
     }).join('');
-  if (!reasons.length && !evaluatedReason && !counterChips && !enumerations) return '';
+  if (!reasons.length && !evaluatedReason && !counterChips && !cleanLine && !enumerations) return '';
   const rows = reasons.map((reason) => {
     const [title, description] = splitEDHReason(reason);
     return `
@@ -4027,7 +4214,7 @@ function renderEDHBracketDetails(details) {
   return `
     <section class="suggestions edh-bracket-details">
       <div class="suggestions-title"><span>BRACKET DETAILS</span><strong>基础 Bracket 判定依据</strong></div>
-      ${counterChips ? `<div class="bracket-counters">${counterChips}</div>` : ''}
+      ${counterChips ? `<div class="bracket-counters">${counterChips}</div>` : cleanLine}
       ${enumerations ? `<div class="bracket-enumerations">${enumerations}</div>` : ''}
       ${rows ? `<div class="suggestion-list">${rows}</div>` : ''}
       ${evaluatedReason ? `<p class="suggestions-summary">${escapeHTML(evaluatedReason)}</p>` : ''}

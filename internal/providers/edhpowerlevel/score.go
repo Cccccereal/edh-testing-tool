@@ -1207,7 +1207,8 @@ func computeBracket(scored []*scoredCard, powerLevel float64, combos []spellbook
 			fmt.Sprintf("Mass Land Denial: %d - Your deck contains mass land denial.", details.MassLandDenial))
 	}
 
-	details.EvaluatedBracketReason = fmt.Sprintf("Recommended Bracket: %d. Minimum Bracket: %d.", evaluatedBracket(powerLevel, na), displayRulesBracket(na))
+	// 评估理由直陈中文（C3：功能层文案落中文，双语法则里数字与 Bracket 术语保留）
+	details.EvaluatedBracketReason = fmt.Sprintf("建议档位 %d（结合整副牌强度）；规则下限 %d。", evaluatedBracket(powerLevel, na), displayRulesBracket(na))
 	return na, details
 }
 

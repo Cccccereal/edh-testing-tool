@@ -404,12 +404,17 @@ h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; font-weight: 700; }
    原画上叠一道极淡横线网屏做蚀刻版画质感。网屏与纱层是内容图像的图版工艺，
    不是 chrome 装饰（宪法「图版工艺」条） */
 .deck-cover {
+  /* 文字层（刊头行、牌名）相对栏缘的内缩，两处 padding 都从这里取 */
+  --cover-inset: 7px;
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 440px;
-  /* 通栏出血：封面左右顶满视口 */
-  margin: 0 calc(50% - 50vw);
+  /* 封面 = 栏宽，不出血。#results 是 inline-size 查询容器，溢出本就被裁掉：旧的
+     `margin: 0 calc(50% - 50vw)` 从未真正露出过，只会把内容往左推——它假设父容器
+     在视口居中，侧栏打开后分析栏是两栏网格的左栏，封面整体左移 238px，刊头行
+     出屏、牌名开头被栏缘裁掉；侧栏关着时 1264px 以下同样被裁。文字直接锚在栏缘上 */
+  margin: 0;
 }
 /* 两层纸纱（::after 树序最后，天然盖过原画与网屏、垫在文字下）：
    上纱让页面「印进」纸里（刊名小签的对比度垫底），下纱托住牌名区并让封面
@@ -440,11 +445,11 @@ h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; font-weight: 700; }
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
   gap: var(--space-1) var(--space-4);
   border-top: 2px solid var(--ink);
-  padding: var(--space-3) max(24px, calc((100vw - 1192px) / 2 + 24px)) 0;
+  padding: var(--space-3) var(--cover-inset) 0;
 }
 .deck-masthead { margin: 0; color: var(--ink); font: 700 13px var(--font-ui); letter-spacing: .22em; text-transform: uppercase; }
 .deck-issue { color: var(--muted); font: 600 12px var(--font-ui); letter-spacing: .14em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
-.deck-strip-body { position: relative; z-index: 1; display: grid; align-content: end; gap: var(--space-2); min-width: 0; padding: 88px 0 var(--space-3); padding-left: max(24px, calc((100vw - 1192px) / 2 + 24px)); }
+.deck-strip-body { position: relative; z-index: 1; display: grid; align-content: end; gap: var(--space-2); min-width: 0; padding: 88px 0 var(--space-3); padding-left: var(--cover-inset); }
 .deck-cover h2 { font-size: clamp(30px, 4vw, 52px); font-family: var(--font-display); letter-spacing: -.03em; }
 .deck-colors { align-items: center; }
 .deck-cover .deck-score-note { margin: 0; color: var(--muted); font-size: var(--text-sm); }
@@ -472,8 +477,9 @@ h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; font-weight: 700; }
 :root.light-mode .deck-cover-art img { filter: none; }
 html { overflow-x: clip; }
 @media (max-width: 720px) {
-  /* 手机上封面通栏出血（抵掉版心 12px 边距），与手牌同一构图语言 */
-  .deck-cover { margin: 0 -8px; min-height: 360px; }
+  /* 手机上封面通栏出血（抵掉版心 12px 边距），与手牌同一构图语言；刊头内缩
+     保持原来的 24px 下限（旧公式在窄屏取到 min） */
+  .deck-cover { --cover-inset: 24px; margin: 0 -8px; min-height: 360px; }
 }
 /* 深度分两层（设计规则见 docs/design-rules.md）：
    L0 内容层不配盒子——分组靠题头、彩色细线、发丝线、留白和字阶；
@@ -514,6 +520,10 @@ html { overflow-x: clip; }
 .verdict-eyebrow { display: block; margin-bottom: var(--space-2); color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .18em; text-transform: uppercase; }
 .verdict p { margin: 0; font-size: 20px; line-height: 1.55; overflow-wrap: anywhere; }
 .verdict p strong { font-weight: 700; }
+/* 导语（读）与数据行（扫）分层（三审后 A2）：导语 20px 文楷完整陈述，
+   数据行降一号转灰——扫读时只有加粗的数字和类名以墨色跳出来 */
+.verdict #verdict-text { margin-top: var(--space-2); font-size: 15px; color: var(--muted); }
+.verdict #verdict-text strong { color: var(--ink); }
 /* 比分横排（box score）：印刷赛果表的三层规线——报头上一道 2px 墨线，
    栏名下、比分下各一道发丝线。双模型平起平坐，中缝一道发丝竖线。 */
 .result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; margin-top: var(--space-6); border-top: 2px solid var(--ink); padding-top: var(--space-4); content-visibility: auto; }
@@ -614,11 +624,10 @@ html { overflow-x: clip; }
 /* EDH 模型的价格权重披露行：与区块题注同一套「—」引导语言，压在卡底 */
 .provider-disclosure { margin: 20px 0 0; padding-top: var(--space-3); border-top: 1px solid var(--hairline); color: var(--muted); font-size: 13.5px; line-height: 1.55; }
 .provider-disclosure::before { content: "—\00a0"; color: var(--muted); }
-/* 构筑指标外层：分组两两并排一行（靠什么赢|怎么运转，怎么应对|牌组主线），
-   每组半宽、组内指标竖向堆叠成列表条——卡片宽而浅，口径文字不用挤成多行。 */
-#construction-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) 20px; align-items: start; }
-@media (max-width: 900px) { #construction-metrics { grid-template-columns: minmax(0, 1fr); } }
-.construction-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+/* 构筑账本（三审后 B1）：单栏一行台账——名称 | 数字 | 细条 | 缺口，行间发丝线。
+   旧的半宽双列指标卡（说明 + 条 + 偏差叠四行）整体退役；口径说明移进展开态 */
+#construction-metrics { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.construction-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .manabase-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
 .manabase-land-stat { display: grid; gap: var(--space-2); padding: var(--space-1) var(--space-5) 0 0; background: transparent; align-content: start; }
 .manabase-land-stat + .manabase-land-stat { border-left: 1px solid var(--hairline); padding-left: var(--space-5); padding-right: 0; }
@@ -744,33 +753,45 @@ html { overflow-x: clip; }
 .impact-dot.is-over circle { fill: var(--accent); }
 .impact-dot.is-under circle { fill: var(--orange); }
 .impact-dot:hover circle { opacity: 1; stroke: var(--ink); stroke-width: 1.5; }
-.impact-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); padding: 0 var(--space-2); }
+.impact-legend { display: inline-flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin: 0 0 0 var(--space-2); vertical-align: baseline; }
 .impact-legend-item { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--text-xs); }
 .impact-legend-item i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
 .impact-legend-item.is-over i { background: var(--accent); }
 .impact-legend-item.is-under i { background: var(--orange); }
+/* 图上直标（C1）：最超值的三张牌名字直接印在点旁，纸色描边保证压在网格线上可读 */
+.impact-label { font: 600 12px var(--font-ui); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+/* 图注（C1）：印刷报告的 figure caption——编号 + 一句口径 */
+.chart-caption { margin: var(--space-2) var(--space-1) 0; color: var(--muted); font-size: var(--text-xs); }
+/* 限项净行（A3）：五项全零时不排五个「0」芯片，一行说明 */
+.bracket-clean { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+/* 刊尾（C2）：版权页最小形态——口径 + 来源 + 生成日期 */
+.report-colophon { border-top: 1px solid var(--hairline); margin-top: var(--space-8); padding: var(--space-3) var(--space-1) var(--space-2); }
+.report-colophon p { margin: 0; color: var(--muted); font: 400 12px var(--font-ui); letter-spacing: .02em; }
 .decklist-filter-empty { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); }
 .construction-group { margin-bottom: 0; }
 #construction-metrics .construction-group:last-child { margin-bottom: 0; }
-.construction-group-head { display: flex; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-3); flex-wrap: wrap; }
+/* 组头 = 台账的节：栏名一道发丝线起头（印刷表格的分节规线），组说明跟在栏名后 */
+.construction-group-head { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-3) var(--space-1) var(--space-2); border-top: 1px solid var(--hairline); flex-wrap: wrap; }
+.construction-grid .construction-group-head:first-child { border-top: 0; padding-top: var(--space-1); }
 .construction-group-head h3 { margin: 0; font: 700 15px var(--font-ui); letter-spacing: .04em; }
 .construction-group-head p { margin: 0; color: var(--muted); font-size: var(--text-xs); }
-/* 构筑指标刻意不做圆角卡：开放式行——标签左、大数字右、发丝线分隔。
-   与结果卡/组合卡的圆角块形成「卡片↔清单」的质感对比，全页不再一种材质。 */
+/* 账本行（三审后 B1）：一行四格——名称 | 现有/参考 | 细条 | 缺口。
+   表格数字 tabular；名称可换行（长指标名 + split 说明）。口径说明在展开态 */
 .construction-metric { border: 0; background: transparent; border-radius: 0; }
-.construction-metric summary { list-style: none; padding: var(--space-4) var(--space-1) var(--space-3); cursor: pointer; border-bottom: 1px solid var(--hairline); }
-.construction-metric summary::-webkit-details-marker { display: none; }
-.construction-metric summary > div:first-child { display: flex; justify-content: space-between; gap: var(--space-3); }
-.construction-metric summary span { color: var(--muted); font-size: var(--text-sm); }
-.construction-metric summary strong { font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* 口径说明行：紧跟标签与数字，回答"这条指标数的是什么"（如胜负手 vs 终结者）。 */
-.construction-hint { display: block; margin-top: var(--space-2); color: var(--muted); font-size: var(--text-xs); font-style: normal; line-height: 1.5; }
-.construction-metric summary small { display: block; margin-top: var(--space-2); color: var(--orange); font-size: var(--text-xs); }
-.construction-metric.met summary small { color: var(--ok); }
-/* 正向法力 split line: "其中 37 地 + 1 加速" — muted so the actual/target
-   number stays the summary's focus. */
+.construction-row { display: grid; grid-template-columns: minmax(110px, 220px) auto minmax(90px, 170px) auto; gap: var(--space-4); align-items: center; padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--hairline); cursor: pointer; list-style: none; }
+.construction-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.construction-row::-webkit-details-marker { display: none; }
+.construction-row-label { color: var(--ink); font-size: var(--text-sm); min-width: 0; overflow-wrap: anywhere; }
+.construction-row-count { font-size: var(--text-sm); white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+/* 口径说明行：展开态的正文第一行，回答"这条指标数的是什么"（如胜负手 vs 终结者）。 */
+.construction-body { padding: var(--space-1) var(--space-1) var(--space-3); }
+.construction-body .construction-hint { margin: 0 0 var(--space-2); }
+.construction-hint { display: block; color: var(--muted); font-size: var(--text-xs); font-style: normal; line-height: 1.5; }
+.construction-row-gap { color: var(--orange); font-size: var(--text-xs); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.construction-metric.met .construction-row-gap { color: var(--ok); }
+/* 正向法力 split line: "其中 37 地 + 1 加速" — muted so the label stays the row's focus. */
 .construction-split { color: var(--muted); font-weight: 400; margin-left: var(--space-1); }
-.construction-bar { height: 5px; margin-top: var(--space-3); background: #30342d; overflow: hidden; }
+.construction-bar { height: 4px; margin: 0; background: #30342d; overflow: hidden; }
 :root.light-mode .construction-bar { background: #c3beaf; }
 .construction-bar i { display: block; height: 100%; background: var(--orange); }
 .construction-metric.met .construction-bar i { background: var(--ok); }
@@ -960,11 +981,11 @@ html { overflow-x: clip; }
 .build-entry .rules-links-panel[open] summary::before { transform: rotate(90deg); }
 .rules-links-panel summary { cursor: pointer; color: var(--muted); font: 700 13px var(--font-ui); letter-spacing: .05em; padding: var(--space-2) 0; border: 0; text-decoration: underline dotted; text-underline-offset: 4px; user-select: none; }
 .rules-links-panel summary:hover { color: var(--ink); }
-/* 面板本身在 .build-entry 里靠右排，下拉要以面板右缘为锚向左展开，并夹在
-   视口内——固定 min-width 280px 在窄屏上会伸出屏幕右缘。 */
-/* 锚右缘展开为默认；入口行水平并列后面板可能落在行中段/换行行首——
-   两端锚定都可能出框，由 app.js 的 toggle 处理器量视口后择边（见 toggle 注释） */
-.rules-links-panel ul { position: absolute; right: 0; z-index: var(--z-pop); margin: var(--space-2) 0 0; padding: var(--space-2); list-style: none; background: var(--surface-deep); border: 1px solid var(--line); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); width: max-content; max-width: 60vw; overflow-wrap: anywhere; }
+/* 下拉锚在触发器上：details 自身就是定位上下文（旧实现锚 .hero 右缘——hero
+   居中改版后触发器在左、下拉却开到页面右缘，三审点名的回归），左缘对齐展开，
+   由 app.js 的 toggle 处理器量视口后防出框（见 toggle 注释） */
+.rules-links-panel { position: relative; }
+.rules-links-panel ul { position: absolute; left: 0; z-index: var(--z-pop); margin: var(--space-2) 0 0; padding: var(--space-2); list-style: none; background: var(--surface-deep); border: 1px solid var(--line); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); width: max-content; max-width: 60vw; overflow-wrap: anywhere; }
 /* 收起态彻底撤出布局：绝对定位的幽灵矩形仍会参与几何测量（溢出扫描会读到
    负坐标），display:none 才算真的不在场 */
 .rules-links-panel:not([open]) ul { display: none; }
@@ -1771,4 +1792,19 @@ html { overflow-x: clip; }
     height: auto;
     transform: none;
   }
+}
+
+/* 打印（C4）：A4 报告——隐去操作 chrome，两栏退单栏，行与卡片不跨页折断。
+   折叠内容由 beforeprint 钩子统一展开（app.js），印完恢复 */
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  .sticky-nav, .deck-pane, .deck-view-toggle, .section-heading-toggle,
+  .card-zoom-button, .builder-entry, .composer-clear, .recommendation-toggle,
+  .suggestion-item button, .deck-score-note, .manabase-curve-hint { display: none !important; }
+  body.deck-pane-open #results-view { display: block; grid-template-columns: none; gap: 0; }
+  .deck-cover { min-height: 300px; }
+  .construction-metric, .suggestion-item, .manabase-color, .combo-card,
+  .deck-row, .construction-row, .impact-chart, .manabase-curve { break-inside: avoid; }
+  .catalog-section { break-inside: auto; }
+  a { text-decoration: none; }
 }
