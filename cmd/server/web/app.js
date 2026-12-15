@@ -4003,6 +4003,7 @@ function renderEDHBracketDetails(details) {
     .join('\n');
   const counters = [
     ['Game Changers', Number(details.game_changers) || 0, details.game_changer_names || []],
+    ['Fast Mana Game Changers', Number(details.fast_mana_game_changers) || 0, details.fast_mana_game_changer_names || []],
     ['Early 2-Card Combos', Number(details.early_2_card_combos) || 0, details.early_2_card_combo_names || []],
     ['Extra Turns', Number(details.extra_turns) || 0, details.extra_turn_names || []],
     ['Mass Land Denial', Number(details.mass_land_denial) || 0, details.mass_land_denial_names || []]

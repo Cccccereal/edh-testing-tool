@@ -105,6 +105,13 @@ func TestComputeBracketComboClassification(t *testing.T) {
 	if len(details3.EarlyTwoCardComboNames) != 1 {
 		t.Fatalf("early combo names not preserved: %+v", details3.EarlyTwoCardComboNames)
 	}
+
+	// Since the 2026-12 Brackets update a late 2-card combo is gated the same
+	// way: the old "before turn 6" carve-out for Bracket 3 is gone.
+	rulesLate, _ := computeBracket(nil, 0, late, cmc, nil)
+	if displayRulesBracket(rulesLate) != 4 {
+		t.Fatalf("late combo: displayed rules bracket = %d, want 4", displayRulesBracket(rulesLate))
+	}
 }
 
 func gcDeck(names ...string) []*scoredCard {
@@ -118,10 +125,12 @@ func gcDeck(names ...string) []*scoredCard {
 func TestBracketGameChangerThresholds(t *testing.T) {
 	// 1-3 game changers breach Bracket 2's zero allowance but fit Bracket 3's
 	// three: minimum Bracket 3. A 4th breaches Bracket 3: minimum Bracket 4.
+	// The 2026-12 update adds a Bracket 4 cap of 6: a 7th breaches it, pushing
+	// the deck to Bracket 5.
 	for _, tc := range []struct {
 		count int
 		want  int
-	}{{1, 3}, {2, 3}, {3, 3}, {4, 4}} {
+	}{{1, 3}, {2, 3}, {3, 3}, {4, 4}, {5, 4}, {6, 4}, {7, 5}} {
 		names := make([]string, tc.count)
 		for i := range names {
 			names[i] = string(rune('a' + i))
@@ -136,16 +145,45 @@ func TestBracketGameChangerThresholds(t *testing.T) {
 	}
 }
 
+func TestBracketFastManaGameChangerThresholds(t *testing.T) {
+	// The 2026-12 spec adds the official "fast mana permanents" category: none
+	// below Bracket 4, three at most in Bracket 4. A single Ancient Tomb — a
+	// plain Game Changer that would read Bracket 3 on count alone — is
+	// therefore a minimum Bracket 4 deck, and a 4th pushes it to Bracket 5.
+	fastMana := gcDeck("Ancient Tomb", "Chrome Mox", "Gaea's Cradle")
+	na, details := computeBracket(fastMana, 0, nil, nil, nil)
+	if got := displayRulesBracket(na); got != 4 {
+		t.Fatalf("3 fast-mana game changers: displayed rules bracket = %d, want 4", got)
+	}
+	if details.GameChangers != 3 || details.FastManaGameChangers != 3 || len(details.FastManaGameChangerNames) != 3 {
+		t.Fatalf("fast-mana counts not recorded: %+v", details)
+	}
+	if len(details.RulesBracketReasons) == 0 {
+		t.Fatalf("fast-mana breach produced no reason lines: %+v", details.RulesBracketReasons)
+	}
+
+	fourFast := gcDeck("Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Mana Vault")
+	naFour, _ := computeBracket(fourFast, 0, nil, nil, nil)
+	if got := displayRulesBracket(naFour); got != 5 {
+		t.Fatalf("4 fast-mana game changers: displayed rules bracket = %d, want 5", got)
+	}
+}
+
 func TestBracketExtraGameChangerSet(t *testing.T) {
 	// A card the getcards data does not flag still counts when the app's own
-	// sources (Scryfall flag / snapshot) say it is a Game Changer.
-	scored := []*scoredCard{{card: &card{name: "Ancient Tomb"}}}
-	na, details := computeBracket(scored, 0, nil, nil, map[string]struct{}{"ancient tomb": {}})
+	// sources (Scryfall flag / snapshot) say it is a Game Changer. Demonic Tutor
+	// keeps this test about the plain count: Ancient Tomb would trip the
+	// fast-mana category on top.
+	scored := []*scoredCard{{card: &card{name: "Demonic Tutor"}}}
+	na, details := computeBracket(scored, 0, nil, nil, map[string]struct{}{"demonic tutor": {}})
 	if displayRulesBracket(na) != 3 {
 		t.Fatalf("catalog-flagged game changer ignored: displayed rules bracket = %d, want 3", displayRulesBracket(na))
 	}
-	if details.GameChangers != 1 || len(details.GameChangerNames) != 1 || details.GameChangerNames[0] != "Ancient Tomb" {
+	if details.GameChangers != 1 || len(details.GameChangerNames) != 1 || details.GameChangerNames[0] != "Demonic Tutor" {
 		t.Fatalf("game changer names not recorded: %+v", details.GameChangerNames)
+	}
+	if details.FastManaGameChangers != 0 {
+		t.Fatalf("non-fast-mana game changer counted as fast mana: %+v", details.FastManaGameChangerNames)
 	}
 	// And the same card without the extra set stays clean.
 	naClean, detailsClean := computeBracket(scored, 0, nil, nil, nil)
@@ -154,23 +192,45 @@ func TestBracketExtraGameChangerSet(t *testing.T) {
 	}
 }
 
-func TestBracketNamedRestrictedForcesBracket4(t *testing.T) {
-	// A named easily-chained extra-turn card (no oracle text supplied, so the
-	// regex path cannot fire) still forces minimum Bracket 4.
-	scored := []*scoredCard{{card: &card{name: "Time Warp"}}}
-	na, details := computeBracket(scored, 0, nil, nil, nil)
-	if displayRulesBracket(na) != 4 {
-		t.Fatalf("named extra-turn card: displayed rules bracket = %d, want 4", displayRulesBracket(na))
+func TestBracketNamedRestrictedLists(t *testing.T) {
+	// Since the 2026-12 spec, one extra-turn card is the official "simple
+	// criterion" tolerance for Brackets 1-3, so a single named extra-turn card
+	// (no oracle text supplied, the regex path cannot fire) no longer forces
+	// Bracket 4 — the count rule governs instead. A second one breaches it.
+	single := []*scoredCard{{card: &card{name: "Time Warp"}}}
+	na, details := computeBracket(single, 0, nil, nil, nil)
+	if displayRulesBracket(na) != 1 {
+		t.Fatalf("single named extra-turn card: displayed rules bracket = %d, want 1", displayRulesBracket(na))
 	}
 	if details.ExtraTurns != 1 || len(details.ExtraTurnNames) != 1 {
 		t.Fatalf("extra turn names not recorded: %+v", details.ExtraTurnNames)
 	}
 
-	// Same for the named mass-land-denial list.
+	pair := []*scoredCard{
+		{card: &card{name: "Time Warp"}},
+		{card: &card{name: "Temporal Manipulation"}},
+	}
+	naPair, detailsPair := computeBracket(pair, 0, nil, nil, nil)
+	if displayRulesBracket(naPair) != 4 {
+		t.Fatalf("two named extra-turn cards: displayed rules bracket = %d, want 4", displayRulesBracket(naPair))
+	}
+	if detailsPair.ExtraTurns != 2 {
+		t.Fatalf("extra turn count = %d, want 2", detailsPair.ExtraTurns)
+	}
+
+	// Mass land denial is banned through Bracket 4 now: a named MLD card
+	// (regex cannot fire without oracle text) forces minimum Bracket 5.
 	scoredDenial := []*scoredCard{{card: &card{name: "Contamination"}}}
 	naDenial, _ := computeBracket(scoredDenial, 0, nil, nil, nil)
-	if displayRulesBracket(naDenial) != 4 {
-		t.Fatalf("named MLD card: displayed rules bracket = %d, want 4", displayRulesBracket(naDenial))
+	if displayRulesBracket(naDenial) != 5 {
+		t.Fatalf("named MLD card: displayed rules bracket = %d, want 5", displayRulesBracket(naDenial))
+	}
+
+	// With oracle text the regex path alone reaches the same floor.
+	scoredDenialText := []*scoredCard{{card: &card{name: "Armageddon", oracleText: []string{"Destroy all lands."}}}}
+	naDenialText, _ := computeBracket(scoredDenialText, 0, nil, nil, nil)
+	if displayRulesBracket(naDenialText) != 5 {
+		t.Fatalf("regex MLD hit: displayed rules bracket = %d, want 5", displayRulesBracket(naDenialText))
 	}
 }
 

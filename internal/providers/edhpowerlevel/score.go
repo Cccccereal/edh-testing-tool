@@ -171,6 +171,23 @@ var (
 	}
 )
 
+// fastManaGameChangers is the official Game Changers category "fast mana
+// permanents" from the 2026-12-14 Brackets Beta update. Scryfall carries the
+// `game_changer` flag but not the category, so the twelve names are snapshotted
+// here; keys are lowercased front faces, matching gameChangerSetHas.
+var fastManaGameChangers = func() map[string]struct{} {
+	names := []string{
+		"Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns",
+		"Grim Monolith", "Lion's Eye Diamond", "Mana Vault", "Mishra's Workshop",
+		"Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum",
+	}
+	set := make(map[string]struct{}, len(names))
+	for _, name := range names {
+		set[strings.ToLower(name)] = struct{}{}
+	}
+	return set
+}()
+
 type adjust struct {
 	name            string
 	price           *float64
@@ -980,35 +997,47 @@ func min(a, b int) int {
 
 // --- bracket rules ---
 
-// Per-bracket allowances (index 0 = Bracket 1), mirroring the site's
-// `bracketHelper` rule tables: when a rule's match count exceeds maxes[idx],
-// the minimum internal bracket becomes idx+1.
+// Per-bracket allowances (index 0 = Bracket 1), following the official Commander
+// Brackets spec as of the 2026-12-14 Beta update: when a rule's match count
+// exceeds maxes[idx], the minimum internal bracket becomes idx+1. The mirrored
+// upstream site still runs the pre-2026-12 tables (zero extra-turn cards in
+// Bracket 1, unlimited Game Changers in Bracket 4, MLD legal in Bracket 4, late
+// combos legal in Bracket 3), so this table set deliberately diverges from it.
 var (
-	turnsMaxes       = []int{0, 2, 3, 100, 100}
-	denialMaxes      = []int{0, 0, 0, 100, 100}
-	gameChangerMaxes = []int{0, 0, 3, 100, 100}
-	earlyComboMaxes  = []int{0, 0, 0, 100, 100}
-	lateComboMaxes   = []int{0, 0, 100, 100, 100}
+	// Extra turns: the spec's intent rule ("do you plan to take more than one
+	// extra turn?") reduces to at most one extra-turn card per deck in
+	// Brackets 1-3; Brackets 4-5 open up entirely.
+	turnsMaxes = []int{1, 1, 1, 100, 100}
+	// Mass land denial is banned through the new Bracket 4 ("high power");
+	// only the merged Bracket 5 allows it.
+	denialMaxes = []int{0, 0, 0, 0, 100}
+	// Game Changers: none below Bracket 3, three there, six in Bracket 4.
+	gameChangerMaxes = []int{0, 0, 3, 6, 100}
+	// Fast-mana Game Changers (the official category) are Bracket 4+ only,
+	// three at most in Bracket 4.
+	fastManaMaxes = []int{0, 0, 0, 3, 100}
+	// Two-card combos: the 2026-12 spec drops the old "before turn 6" wording,
+	// so no intentional 2-card combo is allowed below Bracket 4 any more —
+	// early or late. The early/late split is kept purely as display detail.
+	earlyComboMaxes = []int{0, 0, 0, 100, 100}
+	lateComboMaxes  = []int{0, 0, 0, 100, 100}
 )
-
-// restrictedUnderBracket is the internal minimum bracket any named restricted
-// card forces (the site's restricted.underBracket): a single classic extra-turn
-// or mass-land-denial card pushes the deck to Bracket 4 or higher.
-const restrictedUnderBracket = 3
 
 // bracketDetails mirrors the chromedp pipeline's rule-bracket detail blob so the
 // frontend keeps rendering bracket breakdowns identically.
 type bracketDetails struct {
-	RulesBracketReasons    []string `json:"rules_bracket_reasons"`
-	EvaluatedBracketReason string   `json:"evaluated_bracket_reason"`
-	GameChangers           int      `json:"game_changers"`
-	EarlyTwoCardCombos     int      `json:"early_2_card_combos"`
-	ExtraTurns             int      `json:"extra_turns"`
-	MassLandDenial         int      `json:"mass_land_denial"`
-	GameChangerNames       []string `json:"game_changer_names"`
-	EarlyTwoCardComboNames []string `json:"early_2_card_combo_names"`
-	ExtraTurnNames         []string `json:"extra_turn_names"`
-	MassLandDenialNames    []string `json:"mass_land_denial_names"`
+	RulesBracketReasons      []string `json:"rules_bracket_reasons"`
+	EvaluatedBracketReason   string   `json:"evaluated_bracket_reason"`
+	GameChangers             int      `json:"game_changers"`
+	FastManaGameChangers     int      `json:"fast_mana_game_changers"`
+	EarlyTwoCardCombos       int      `json:"early_2_card_combos"`
+	ExtraTurns               int      `json:"extra_turns"`
+	MassLandDenial           int      `json:"mass_land_denial"`
+	GameChangerNames         []string `json:"game_changer_names"`
+	FastManaGameChangerNames []string `json:"fast_mana_game_changer_names"`
+	EarlyTwoCardComboNames   []string `json:"early_2_card_combo_names"`
+	ExtraTurnNames           []string `json:"extra_turn_names"`
+	MassLandDenialNames      []string `json:"mass_land_denial_names"`
 
 	lateComboNames []string
 }
@@ -1038,6 +1067,11 @@ func computeBracket(scored []*scoredCard, powerLevel float64, combos []spellbook
 		}
 		if (s.card.gameChanger || gameChangerSetHas(extraGameChangers, name)) && !contains(details.GameChangerNames, name) {
 			details.GameChangerNames = append(details.GameChangerNames, name)
+			// The official fast-mana category is a subset of the Game Changers
+			// list; Scryfall exposes no category field, hence the name snapshot.
+			if gameChangerSetHas(fastManaGameChangers, name) {
+				details.FastManaGameChangerNames = append(details.FastManaGameChangerNames, name)
+			}
 		}
 		if contains(extraTurns, name) && !contains(turnNamed, name) {
 			turnNamed = append(turnNamed, name)
@@ -1051,6 +1085,7 @@ func computeBracket(scored []*scoredCard, powerLevel float64, combos []spellbook
 	details.ExtraTurns = len(details.ExtraTurnNames)
 	details.MassLandDenial = len(details.MassLandDenialNames)
 	details.GameChangers = len(details.GameChangerNames)
+	details.FastManaGameChangers = len(details.FastManaGameChangerNames)
 
 	// Early/late 2-card combo detection (mirrors the site's `Ke.forEach` block). A
 	// combo is "early" when its total mana (mv + battlefield card cmcs + any addenda)
@@ -1114,9 +1149,11 @@ func computeBracket(scored []*scoredCard, powerLevel float64, combos []spellbook
 	}
 	details.EarlyTwoCardCombos = len(details.EarlyTwoCardComboNames)
 
-	// bump mirrors the site's per-rule minimum: the highest maxes index whose
-	// count breaches, plus one; a named restricted card forces the minimum up.
-	bump := func(count int, maxes []int, restricted bool) int {
+	// bump mirrors the per-rule minimum: the highest maxes index whose count
+	// breaches, plus one. Counts feed in from the merged detection lists (regex
+	// hits plus named cards), so a named card without oracle text still counts —
+	// the 2026-12 spec's thresholds are card counts, however a card was spotted.
+	bump := func(count int, maxes []int) int {
 		h := 0
 		for idx := len(maxes) - 1; idx >= 0; idx-- {
 			if count > maxes[idx] {
@@ -1124,29 +1161,44 @@ func computeBracket(scored []*scoredCard, powerLevel float64, combos []spellbook
 				break
 			}
 		}
-		if restricted && h < restrictedUnderBracket {
-			h = restrictedUnderBracket
-		}
 		return h
 	}
 	na := maxOf(
-		bump(len(turnRegex), turnsMaxes, len(turnNamed) > 0),
-		bump(len(denialRegex), denialMaxes, len(denialNamed) > 0),
-		bump(details.GameChangers, gameChangerMaxes, false),
-		bump(details.EarlyTwoCardCombos, earlyComboMaxes, false),
-		bump(len(details.lateComboNames), lateComboMaxes, false),
+		bump(details.ExtraTurns, turnsMaxes),
+		bump(details.MassLandDenial, denialMaxes),
+		bump(details.GameChangers, gameChangerMaxes),
+		bump(details.FastManaGameChangers, fastManaMaxes),
+		bump(details.EarlyTwoCardCombos, earlyComboMaxes),
+		bump(len(details.lateComboNames), lateComboMaxes),
 	)
 
-	// build reasons
+	// build reasons — each line fires when a count breaches the tightest
+	// restricted allowance it exceeds, mirroring the per-rule minimums above.
 	if details.GameChangers > 3 {
 		details.RulesBracketReasons = append(details.RulesBracketReasons,
 			fmt.Sprintf("Game Changers: %d - Your deck contains %d card(s) from the gamechanger list.", details.GameChangers, details.GameChangers))
+	}
+	if details.GameChangers > 6 {
+		details.RulesBracketReasons = append(details.RulesBracketReasons,
+			fmt.Sprintf("Game Changers: %d - Bracket 4 allows at most 6 Game Changers.", details.GameChangers))
+	}
+	if details.FastManaGameChangers > 0 {
+		details.RulesBracketReasons = append(details.RulesBracketReasons,
+			fmt.Sprintf("Fast Mana Game Changers: %d - Fast mana permanents from the Game Changers list wait for Bracket 4.", details.FastManaGameChangers))
+	}
+	if details.FastManaGameChangers > 3 {
+		details.RulesBracketReasons = append(details.RulesBracketReasons,
+			fmt.Sprintf("Fast Mana Game Changers: %d - Bracket 4 allows at most 3 of them.", details.FastManaGameChangers))
 	}
 	if details.EarlyTwoCardCombos > 0 {
 		details.RulesBracketReasons = append(details.RulesBracketReasons,
 			fmt.Sprintf("Early 2-Card Combos: %d - Your deck contains %d early 2-card combo(s).", details.EarlyTwoCardCombos, details.EarlyTwoCardCombos))
 	}
-	if details.ExtraTurns > 0 {
+	if len(details.lateComboNames) > 0 {
+		details.RulesBracketReasons = append(details.RulesBracketReasons,
+			fmt.Sprintf("2-Card Combos: %d - Since the 2026-12 update no 2-card combo is allowed below Bracket 4.", len(details.lateComboNames)))
+	}
+	if details.ExtraTurns > 1 {
 		details.RulesBracketReasons = append(details.RulesBracketReasons,
 			fmt.Sprintf("Extra Turns: %d - Your deck contains cards that take extra turns.", details.ExtraTurns))
 	}

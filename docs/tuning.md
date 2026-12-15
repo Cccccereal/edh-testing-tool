@@ -19,8 +19,9 @@
 | 构筑指标分组与口径说明 | `construction/tables.go` `metricGroups` / `targets` 的 `group`、`hint` | 结果页"靠什么赢/怎么运转/怎么应对/牌组主线"分块与每张卡下的一句话口径；分组只影响呈现，不影响判定与缺口 |
 | 胜负手短语表 | `construction/tables.go` `winconTextPhrases` | 命中即计胜负手；只收"规则上直接终局"的表述 |
 | 穿透关键词表 | `construction/tables.go` `evasionKeywords` | evasive/finisher 判定 |
-| 早二卡组合法术力阈值 | `internal/providers/edhpowerlevel/score.go` `earlyComboManaThreshold`（当前 7） | bracket 4 的"早二卡组合"触发线 |
+| 早二卡组合法术力阈值 | `internal/providers/edhpowerlevel/score.go` `earlyComboManaThreshold`（当前 7） | 早/晚二卡组合的展示分桶线；2026-12-14 官方新规后，早与晚组合在闸门上等价（都等到 bracket 4），阈值只影响详情里的分类文案 |
 | 组合终结向量词表 | `score.go` `gameEndingFeatureKeywords` | 命中才计入早/晚二卡组合；纯价值引擎（Redcap+Mimic）靠这个排除 |
+| Bracket 规则表（2026-12-14 官方规格） | `score.go` `turnsMaxes`/`denialMaxes`/`gameChangerMaxes`/`fastManaMaxes`/`earlyComboMaxes`/`lateComboMaxes` | 各级允许量：额外回合 B1–3 ≤1、MLD B1–4 全禁、变局 B3≤3/B4≤6、快速产费变局 B4≤3；上游 mirror 站仍是旧表，此处刻意分叉 |
 | 加速的 Scryfall 查询串 / 回填上限 | `internal/service/build.go` `gapTypeQueries`、`buildBackfillLimit` | 组牌池耗尽后的回源补卡行为 |
 | 推荐缺口语义查询 / 兜底阈值 | `internal/service/recommend.go` `recGapQueries`、`gapBackfillThreshold` 等 | 结果页"缺口词条"Tab 的 Scryfall 兜底：每词条 EDHREC 候选不足 3 张才触发，查询只生成候选、仍经 `Classify` 判定，结果按 `edhrec_rank` 排序（`cardcatalog.Card.Rank`）；plan 无语义查询不兜底 |
 | 常见单卡池（含色组） | `internal/service/staples.go` `staplePool` | 常见单卡面板；色组只是预过滤，真实色组会二次校验 |
