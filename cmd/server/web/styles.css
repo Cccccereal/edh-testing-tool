@@ -863,7 +863,9 @@ html { overflow-x: clip; }
 /* 推荐分组不再整框包起来：组标题是一行版面级标题（右带折叠钮），
    下面直接铺卡牌瓦片——和构筑指标同一套开放语法。 */
 .recommendation-group { border: 0; background: transparent; padding: 0; }
-.recommendation-group-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); margin-bottom: 0; padding: var(--space-2) 0 var(--space-4); cursor: pointer; transition: background .15s; }
+/* 推荐分组不再整框包起来：组标题是一行版面级标题（折叠钮跟在组名后，
+   不再 space-between 把钮甩到 1048px 外），下面直接铺卡牌瓦片。 */
+.recommendation-group-heading { display: flex; justify-content: flex-start; align-items: center; gap: var(--space-4); margin-bottom: 0; padding: var(--space-2) 0 var(--space-4); cursor: pointer; transition: background .15s; }
 .recommendation-group-heading:hover { background: transparent; }
 .recommendation-group-heading > div { display: flex; align-items: baseline; gap: var(--space-3); }
 .recommendation-group-heading h3 { margin: 0; font-size: 22px; font-family: var(--font-display); letter-spacing: -.02em; }

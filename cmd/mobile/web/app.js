@@ -2343,6 +2343,12 @@ function render(payload) {
   const skeleton = document.querySelector('#skeleton');
   if (skeleton) skeleton.hidden = true;
   baselineSnapshot = extractCompareMetrics(payload);
+  // 刷新服务端名 → 覆盖名反查表（labels 覆盖后，推荐卡上的填补理由标签同换）
+  serverLabelRenames = new Map(
+    (payload.construction_report?.metrics || [])
+      .map((metric) => [metric.label, metricLabel(metric)])
+      .filter(([from, to]) => from !== to)
+  );
   const editorCompare = document.querySelector('#editor-compare');
   if (editorCompare) editorCompare.hidden = false;
   document.querySelector('#deck-name').textContent = payload.deck.name || payload.deck.commanders.join(' / ');
@@ -2448,6 +2454,13 @@ function fillTemplate(template, vars) {
 // 留空或缺省时用服务端原名
 function metricLabel(metric) {
   return copyText(`labels.${metric.id}`, metric.label);
+}
+
+// 服务端指标名 → 改名后的显示名反查表（推荐卡的填补理由标签来自服务端数据，
+// 没有 id 可查，只能按原名字符串换名）。render() 每次分析时刷新
+let serverLabelRenames = new Map();
+function renameServerLabel(label) {
+  return serverLabelRenames.get(label) || label;
 }
 
 // —— 报告开口说结论：导语与区块副题共用的取数（只陈述，不评价） ——
@@ -3066,7 +3079,7 @@ function renderRecommendationTabs() {
 }
 
 function renderRecommendedCard(item) {
-  const fills = (item.fills || []).map((fill) => `<li><strong>${escapeHTML(fill.label)} · 偏差 ${Number(fill.gap) || 0}</strong><span>${escapeHTML(fill.reason || '')}</span></li>`).join('');
+  const fills = (item.fills || []).map((fill) => `<li><strong>${escapeHTML(renameServerLabel(fill.label))} · 偏差 ${Number(fill.gap) || 0}</strong><span>${escapeHTML(fill.reason || '')}</span></li>`).join('');
   const fromScryfall = item.source === 'scryfall';
   const rank = Number(item.card?.edhrec_rank);
   // 用户可见文案不带数据源品牌名：兜底卡用"热度排名/语义检索"表述，
