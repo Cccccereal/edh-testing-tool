@@ -778,7 +778,7 @@ html { overflow-x: clip; }
 /* 账本行（三审后 B1）：一行四格——名称 | 现有/参考 | 细条 | 缺口。
    表格数字 tabular；名称可换行（长指标名 + split 说明）。口径说明在展开态 */
 .construction-metric { border: 0; background: transparent; border-radius: 0; }
-.construction-row { display: grid; grid-template-columns: minmax(110px, 220px) auto minmax(90px, 170px) auto; gap: var(--space-4); align-items: center; padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--hairline); cursor: pointer; list-style: none; }
+.construction-row { display: grid; grid-template-columns: minmax(110px, 220px) 96px minmax(90px, 1fr) auto; gap: var(--space-4); align-items: center; padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--hairline); cursor: pointer; list-style: none; }
 .construction-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .construction-row::-webkit-details-marker { display: none; }
 .construction-row-label { color: var(--ink); font-size: var(--text-sm); min-width: 0; overflow-wrap: anywhere; }
@@ -818,7 +818,10 @@ html { overflow-x: clip; }
    全页最明确的「艺术特质」记号（拥有者拍板保留）。纯 CSS 计数器，不占 DOM */
 #results { counter-reset: section-index; }
 .catalog-section { counter-increment: section-index; }
-.section-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: var(--space-4); position: relative; padding-right: 144px; }
+/* 区块标题一行顺排：标题 → 副题 → 展开钮（旧版 space-between + 右侧绝对定位
+   把钮推到 937px 外，标题和钮之间全是空的——拥有者点名「中间没那么空」）。
+   幽灵序号仍在右端 ::after */
+.section-heading { display: flex; justify-content: flex-start; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-4); position: relative; }
 .section-heading::after {
   content: counter(section-index, decimal-leading-zero);
   position: absolute; right: 0; bottom: -18px; z-index: 0;
@@ -829,7 +832,7 @@ html { overflow-x: clip; }
 .section-heading > * { position: relative; z-index: 1; }
 :root.light-mode .section-heading::after { -webkit-text-stroke-color: rgba(24, 25, 15, .12); }
 @media (max-width: 720px) { .section-heading::after { font-size: 60px; bottom: -10px; } }
-@media (max-width: 560px) { .section-heading::after { display: none; } .section-heading .section-heading-toggle { position: static; margin-left: auto; } }
+@media (max-width: 560px) { .section-heading::after { display: none; } .section-heading .section-heading-toggle { margin-left: auto; } }
 /* 刊物式题注：说明小字不再独立成行压在标题下面，而是以「—」引导、
    与标题同基线行内续排（排不下时整段落到下一行，破折号天然读作续句） */
 .section-heading > div, .panel-heading > div, .builder-head > div:first-child {
@@ -848,7 +851,7 @@ html { overflow-x: clip; }
    钮垫一层纸色把序号「冲压」出一个锁扣位，叠压读作刻意而非穿模 */
 /* 收起/展开钮叠在幽灵序号上：纯文字态（无框无底）——拥有者拍板，文字直接
    压在描边序号上就是想要的锁扣感 */
-.section-heading .section-heading-toggle { position: absolute; right: 24px; bottom: 16px; padding: var(--space-1) var(--space-2); border: 0; background: transparent; color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .06em; cursor: pointer; }
+.section-heading .section-heading-toggle { position: static; align-self: center; margin-left: var(--space-1); padding: var(--space-1) var(--space-2); border: 0; background: transparent; color: var(--muted); font: 700 12px var(--font-ui); letter-spacing: .06em; cursor: pointer; }
 .section-heading .section-heading-toggle:hover { color: var(--ink); }
 .section-heading .section-heading-toggle::after { content: " ▾"; transition: transform .15s; }
 .catalog-section.is-collapsed .section-heading { margin-bottom: 0; }
@@ -1360,11 +1363,11 @@ html { overflow-x: clip; }
   .manabase-drill .manabase-table-heading { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
   /* 标题一行（h2 + 右侧按钮），说明文字整行落到标题下方——幽灵序号删掉后
      窄屏不再需要整列堆叠 */
-  .section-heading { flex-wrap: wrap; padding-right: 108px; }
+  .section-heading { flex-wrap: wrap; }
   /* 说明排到按钮之后：折行后它整行落到标题下方 */
   .section-heading .section-note { flex-basis: 100%; order: 1; }
   .section-heading::after { font-size: 60px; bottom: -10px; }
-  .section-heading .section-heading-toggle { right: 10px; bottom: 10px; }
+  .section-heading .section-heading-toggle { margin-left: auto; }
 }
 @container results (max-width: 640px) {
   .deck-cover { min-height: 320px; }
@@ -1374,9 +1377,8 @@ html { overflow-x: clip; }
 }
 @container results (max-width: 560px) {
   .hero-metric strong { font-size: 44px; }
-  .section-heading { padding-right: 0; }
   .section-heading::after { display: none; }
-  .section-heading .section-heading-toggle { position: static; margin-left: auto; }
+  .section-heading .section-heading-toggle { margin-left: auto; }
   .bracket-pair { grid-template-columns: 1fr; }
 }
 
@@ -1402,11 +1404,11 @@ html { overflow-x: clip; }
   .manabase-land-stat { padding: var(--space-3) 0 0; }
   .manabase-land-stat + .manabase-land-stat { border-left: 0; padding-left: 0; border-top: 1px solid var(--hairline); }
   /* 标题一行（h2 + 右侧按钮），说明文字整行落到标题下方 */
-  .section-heading { flex-wrap: wrap; padding-right: 108px; }
+  .section-heading { flex-wrap: wrap; }
   /* 说明排到按钮之后：折行后它整行落到标题下方 */
   .section-heading .section-note { flex-basis: 100%; order: 1; }
   .section-heading::after { font-size: 60px; bottom: -10px; }
-  .section-heading .section-heading-toggle { right: 10px; bottom: 10px; }
+  .section-heading .section-heading-toggle { margin-left: auto; }
   .editor-toolbar { flex-direction: column; }
   .editor-add-row { flex: 1 1 auto; }
   .editor-actions { flex-wrap: wrap; }
