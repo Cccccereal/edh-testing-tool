@@ -2431,11 +2431,35 @@ function renderHealth(health) {
        </span>`
     : '';
   badge.hidden = false;
-  badge.innerHTML = `<span class="health-badge-wrap" tabindex="0" title="牌组健康评分">
+  badge.innerHTML = `<span class="health-badge-wrap" tabindex="0" role="button" aria-expanded="false" title="牌组健康评分">
     <span class="health-badge ${gradeClass}">${Number(health.score) || 0}</span>
     ${tip}
   </span>`;
 }
+
+// 健康分徽章点击开合扣分清单（悬停提示的触屏替身，同一份 health.reasons）：
+// 点徽章开合、点页面其他地方或 Esc 收起；清单里的文字选中不触发开合
+document.addEventListener('click', (event) => {
+  const onTip = !!event.target.closest('.health-badge-tip');
+  const wrap = onTip ? null : event.target.closest('.health-badge-wrap');
+  document.querySelectorAll('.health-badge-wrap.is-open').forEach((open) => {
+    if (open !== wrap) {
+      open.classList.remove('is-open');
+      open.setAttribute('aria-expanded', 'false');
+    }
+  });
+  if (wrap && wrap.querySelector('.health-badge-tip')) {
+    wrap.classList.toggle('is-open');
+    wrap.setAttribute('aria-expanded', wrap.classList.contains('is-open') ? 'true' : 'false');
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  document.querySelectorAll('.health-badge-wrap.is-open').forEach((wrap) => {
+    wrap.classList.remove('is-open');
+    wrap.setAttribute('aria-expanded', 'false');
+  });
+});
 
 // —— 报告话术：定义处统一在 config.js 的 copy 段（用户随手可改，docs/copywriting.md
 // 有逐条说明）——这里只负责取用：{key} 占位符实填、labels 覆盖服务端指标名。
@@ -3727,7 +3751,10 @@ editorVersionsButton.addEventListener('click', () => {
 function renderCard(item) {
   const card = item.card || {};
   const faces = picturedFacesOf(card);
-  const image = proxiedImage(card.image_small || card.image_normal || faces[0]?.image_small || faces[0]?.image_normal);
+  // 图源与缩略图同口径（缩略图注释见 normalSizedImage）：推荐牌/组合件的卡位
+  // 普遍 200-400px 宽，small(146px) 拉伸必糊——normal 优先，只有 small 的印张
+  // 按路径段换算出 normal
+  const image = proxiedImage(normalSizedImage(card.image_normal || card.image_small || faces[0]?.image_normal || faces[0]?.image_small));
   const previewImage = proxiedImage(card.image_normal || card.image_small || faces[0]?.image_normal || faces[0]?.image_small);
   const faceSwitch = faceSwitchMarkup(faces);
   const faceData = faces.length > 1 ? ` data-faces="${escapeHTML(JSON.stringify(faces))}"` : '';

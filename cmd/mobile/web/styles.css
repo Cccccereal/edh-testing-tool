@@ -347,6 +347,7 @@ h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; font-weight: 700; }
   box-shadow: var(--shadow-pop);
 }
 .health-badge-wrap:hover .health-badge-tip,
+.health-badge-wrap.is-open .health-badge-tip,
 .health-badge-wrap:focus-visible .health-badge-tip { display: flex; }
 .health-tip-title { font-size: 11px; font-weight: 800; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
 .health-tip-reason { display: flex; flex-direction: column; gap: 0px; padding: var(--space-2) var(--space-2); border-radius: 4px; background: rgba(255,255,255,.03); }
@@ -1523,7 +1524,6 @@ html { overflow-x: clip; }
 }
 .recommend-add:hover { border-style: solid; border-color: var(--accent); color: var(--ink); background: transparent; }
 .recommend-add.added { border-color: var(--ok); color: var(--ok); opacity: .85; cursor: default; }
-
 
 /* --- ScrollShadow（学 HeroUI）：滚动容器的边缘渐隐提示 -----------------------
    纯 CSS scroll-driven animation（Chrome/WebView 115+）；滚动位置驱动两组
