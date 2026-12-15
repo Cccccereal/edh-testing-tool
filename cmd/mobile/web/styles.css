@@ -830,6 +830,18 @@ html { overflow-x: clip; }
   pointer-events: none;
 }
 .section-heading > * { position: relative; z-index: 1; }
+/* 标题行导线（拥有者提议）：标题/副题/展开钮右侧的空档用一条发丝线填到行尾，
+   右半侧不再显单薄——印刷刊头的 leader 做法。flex order 排到文本之后，文本
+   占满时线宽自然归零；浅色 hairline 压在幽灵序号描边之下，互不打断 */
+.section-heading::before {
+  content: "";
+  order: 2;
+  flex: 1;
+  height: 1px;
+  margin: 0 var(--space-1);
+  background: var(--hairline);
+  align-self: center;
+}
 :root.light-mode .section-heading::after { -webkit-text-stroke-color: rgba(24, 25, 15, .12); }
 @media (max-width: 720px) { .section-heading::after { font-size: 60px; bottom: -10px; } }
 @media (max-width: 560px) { .section-heading::after { display: none; } .section-heading .section-heading-toggle { margin-left: auto; } }
@@ -872,6 +884,15 @@ html { overflow-x: clip; }
 .recommendation-group-heading span { color: var(--muted); font-size: var(--text-sm); }
 .recommendation-group-heading .section-heading-toggle { padding: var(--space-1) 0; border: 0; background: transparent; color: var(--muted); font-size: var(--text-xs); cursor: pointer; transition: color .15s; }
 .recommendation-group-heading .section-heading-toggle:hover { color: var(--ink); }
+/* 分组标题行同款导线：组名后的空档补到行尾，Pickups 十个分组的右半侧不再空 */
+.recommendation-group-heading::before {
+  content: "";
+  order: 2;
+  flex: 1;
+  height: 1px;
+  margin: 0 var(--space-1);
+  background: var(--hairline);
+}
 .recommendation-group.is-collapsed .recommendation-row { display: none; }
 .recommendation-group.is-collapsed .recommendation-group-heading { margin-bottom: 0; }
 /* 推荐卡瓦铺满整排：几张卡就摊成几列（auto-fit 收掉空轨），像图录一样
