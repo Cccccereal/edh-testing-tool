@@ -166,3 +166,60 @@ func TestGapBackfillExcludesDeckCardsAndBasicLands(t *testing.T) {
 		t.Fatalf("expected only Fresh Removal to survive, got %+v", gaps)
 	}
 }
+
+func TestRecommendationsDropCardsBelowPopularityFloor(t *testing.T) {
+	legal := map[string]string{"commander": "legal"}
+	cards := map[string]cardcatalog.Card{
+		// 深热度牌（#22413）协同度再高也不进推荐；地板边界值（=6000）放行
+		"popular card": {Name: "Popular Card", TypeLine: "Creature", OracleText: "Draw a card.", ColorIdentity: []string{"W"}, Legalities: legal, Rank: 235},
+		"bulk card":    {Name: "Bulk Card", TypeLine: "Creature", OracleText: "Draw a card.", ColorIdentity: []string{"W"}, Legalities: legal, Rank: 22413},
+		"border card":  {Name: "Border Card", TypeLine: "Creature", OracleText: "Draw a card.", ColorIdentity: []string{"W"}, Legalities: legal, Rank: 6000},
+	}
+	catalog := &recSearchCatalog{cards: cards}
+	a := &Analyzer{cards: catalog}
+	groups := []edhrec.Group{{Header: "Top Cards", Cards: []edhrec.Recommendation{
+		{Name: "Popular Card", Synergy: 0.1},
+		{Name: "Bulk Card", Synergy: 0.5},
+		{Name: "Border Card", Synergy: 0.3},
+	}}}
+	report := &construction.Report{Metrics: []construction.Metric{
+		{ID: "draw_discard", Label: "牌差件", Status: "short", Gap: 8},
+	}}
+	deckCards := []DisplayCard{{Commander: true, Card: cardcatalog.Card{Name: "Commander", ColorIdentity: []string{"W"}}}}
+
+	category, gaps := a.buildRecommendationViews(context.Background(), groups, cards, deckCards, nil, report)
+	if len(category) != 1 || len(category[0].Cards) != 2 {
+		t.Fatalf("popularity floor should drop the bulk card from the category view, got %+v", category)
+	}
+	if len(gaps) != 1 || len(gaps[0].Cards) != 2 {
+		t.Fatalf("popularity floor should drop the bulk card from the gap bucket, got %+v", gaps)
+	}
+	for _, card := range append(append([]RecommendedCard{}, category[0].Cards...), gaps[0].Cards...) {
+		if card.Card.Name == "Bulk Card" {
+			t.Fatalf("bulk card survived the floor: %+v", card)
+		}
+	}
+}
+
+func TestGapBackfillDropsCardsBelowPopularityFloor(t *testing.T) {
+	legal := map[string]string{"commander": "legal"}
+	catalog := &recSearchCatalog{
+		cards: map[string]cardcatalog.Card{},
+		byNeed: map[string][]cardcatalog.Card{
+			"destroy target": {
+				{Name: "Bulk Removal", TypeLine: "Instant", OracleText: "Destroy target creature.", ColorIdentity: []string{"W"}, Legalities: legal, Rank: 22413},
+				{Name: "Fresh Removal", TypeLine: "Instant", OracleText: "Destroy target creature.", ColorIdentity: []string{"W"}, Legalities: legal, Rank: 44},
+			},
+		},
+	}
+	a := &Analyzer{cards: catalog}
+	report := &construction.Report{Metrics: []construction.Metric{
+		{ID: "single_interaction", Label: "单体干扰", Status: "short", Gap: 6},
+	}}
+	deckCards := []DisplayCard{{Commander: true, Card: cardcatalog.Card{Name: "Commander", ColorIdentity: []string{"W"}}}}
+
+	_, gaps := a.buildRecommendationViews(context.Background(), nil, nil, deckCards, nil, report)
+	if len(gaps) != 1 || len(gaps[0].Cards) != 1 || gaps[0].Cards[0].Card.Name != "Fresh Removal" {
+		t.Fatalf("expected only Fresh Removal to survive the popularity floor, got %+v", gaps)
+	}
+}

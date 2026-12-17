@@ -10,6 +10,8 @@
 // 功能语义（oracle 文本/攻防/关键词）补足——查询只负责生成候选，是否真的补
 // 该词条仍由 construction.Classify 判定，与结果页口径保持一致；补进来的卡带
 // edhrec_rank（Scryfall 原生字段）排序，冷候选也优先露出社区验证过的牌。
+// 两条视图共用一条热度地板（recPopularityFloor）：协同度只测主题契合测不出
+// 强弱，深热度牌协同再高也不进推荐。
 package service
 
 import (
@@ -42,6 +44,15 @@ const (
 	// recSearchLimit is how many candidates one gap query asks Scryfall for;
 	// plenty to skip already-owned/off-color cards and still fill the bucket.
 	recSearchLimit = 120
+	// recPopularityFloor caps the edhrec_rank a recommendation may carry (1 =
+	// most played). Rank is the only weak-card signal the pool has: theme
+	// synergy regularly lifts bulk above genuine cards, so without a floor the
+	// gap buckets surface cards nobody brings to a table. Unranked (<=0) cards
+	// pass — rankOf already sorts them last, and the backfill pool comes from
+	// the popularity-ordered head of a Scryfall query.
+	// 校准（2026-12-18，Ria Ivor 实样）：协同度排序混进的弱牌在 #7348 / #7935 /
+	// #10568 / #22413，可带的最深卡在 #5838——地板取 6000。
+	recPopularityFloor = 6000
 )
 
 // recGapQueries maps a construction metric id to the Scryfall query fragment
@@ -106,6 +117,9 @@ func (a *Analyzer) buildRecommendationViews(ctx context.Context, groups []edhrec
 			}
 			card, ok := catalog[strings.ToLower(item.Name)]
 			if !ok || !hasUsableCardData(card) {
+				continue
+			}
+			if !popularityOK(card) {
 				continue
 			}
 			key := strings.ToLower(card.Name)
@@ -225,6 +239,9 @@ func (a *Analyzer) gapBackfill(ctx context.Context, shortfallOrder []string, sho
 				if !hasUsableCardData(card) || card.Legalities["commander"] != "legal" {
 					continue
 				}
+				if !popularityOK(card) {
+					continue
+				}
 				if !colorsAllowed(card.ColorIdentity, commanderColors) {
 					continue
 				}
@@ -289,6 +306,13 @@ func rankOf(card RecommendedCard) int {
 		return math.MaxInt
 	}
 	return card.Card.Rank
+}
+
+// popularityOK reports whether a card is community-validated enough to
+// recommend: ranked and not deeper than recPopularityFloor (see the constant's
+// calibration note).
+func popularityOK(card cardcatalog.Card) bool {
+	return card.Rank <= 0 || card.Rank <= recPopularityFloor
 }
 
 // colorIdentityFragment builds the " ci:xxx " Scryfall fragment for a commander
