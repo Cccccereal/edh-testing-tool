@@ -1774,7 +1774,8 @@ function deckColorIdentity(commanders) {
 // 屏幕常亮。状态存本机，对局中途刷新不丢。
 const counterView = document.querySelector('#counter-view');
 const counterGrid = document.querySelector('#counter-grid');
-const COUNTER_KEY = 'powerlevel.counter.v1';
+// v2：指挥官伤害数组从「我打出去的」改成「我承受的」，旧存档会被反向解读，升键开新局
+const COUNTER_KEY = 'powerlevel.counter.v2';
 let counterState = { count: 4, players: [] };
 let counterReturnView = 'input';
 let counterHoldTimer = null;
@@ -1805,13 +1806,14 @@ function counterSave() {
 // 判负看「承受方」：任一来源（含自己的被夺控指挥官）对我累计 ≥21、中毒 ≥10、
 // 或生命 ≤0。指挥官伤害同时计入总生命（分开记只为这条 21 判负）
 // 座位几何：每个玩家在桌面网格里的位置（行, 列）——2 人上下相对、
-// 3 人三角、4 人四角。特殊计数小窗按它摆成一张桌面小地图：
+// 3 人我占一整列对面两人共享另一列、4 人四角。特殊计数小窗按它摆成一张桌面小地图：
 // 伤害从屏幕上哪个方向来，格子就在哪个方向，文字只写来的人
 function counterSeat(idx) {
   if (counterState.count === 2) return idx === 0 ? { row: 1, col: 0 } : { row: 0, col: 0 };
   if (counterState.count === 3) {
+    // 与 data-count="3" 的面板 grid-area 一致：我左列通吃，P1 上右、P2 下右
     if (idx === 0) return { row: 1, col: 0 };
-    return { row: 0, col: idx - 1 };
+    return { row: idx - 1, col: 1 };
   }
   if (idx === 0) return { row: 1, col: 0 };
   if (idx === 3) return { row: 1, col: 1 };
@@ -1821,7 +1823,8 @@ function counterSeat(idx) {
 function counterIsLost(idx) {
   const p = counterState.players[idx];
   if (!p) return false;
-  const cmdTaken = counterState.players.some((q, j) => j < counterState.count && (q.cmd[idx] || 0) >= 21);
+  // 承受方读法：任一来源（含被夺控后自己打自己）对我累计 ≥21
+  const cmdTaken = p.cmd.some((v, j) => j < counterState.count && (v || 0) >= 21);
   return p.life <= 0 || p.poison >= 10 || cmdTaken;
 }
 
@@ -1831,7 +1834,7 @@ function counterRender() {
   const order = counterState.count === 2 ? [1, 0] : [1, 2, 0].concat(counterState.count === 4 ? [3] : []);
   counterGrid.innerHTML = order.map((idx) => {
     const p = counterState.players[idx];
-    const isFlipped = idx === 1 || idx === 2; // 对面长边的玩家（3/4 人局的上排）
+    const isFlipped = idx === 1 || idx === 2; // 对面的玩家：2 人局独坐上排、3 人局整列在右、4 人局上排
     const flipped = isFlipped ? ' is-flipped' : '';
     const lost = counterIsLost(idx) ? ' is-lost' : '';
     // 翻转面板的格子先行列反转，面板转 180° 后屏幕上仍是真实方位；2 人局只有一列
@@ -1853,15 +1856,14 @@ function counterRender() {
         </span>
       </span>`;
     }).join('');
+    // ± 半屏同构：翻转面板与面板用同一套 DOM，转 180° 后对面玩家从自己座位看
+    // 同样是左减右加（＋落在各自惯用手侧）——此前刻意交换顺序，各人视角反而互为镜像
     return `
     <section class="counter-player${flipped}${lost}" data-player="${idx}">
-      <div class="cp-life">${isFlipped ? `
-        <button type="button" class="cp-zone" data-life="1" data-player="${idx}" aria-label="玩家 ${idx + 1} 生命 +1"></button>
-        <span class="cp-num" data-num>${p.life}</span>
-        <button type="button" class="cp-zone" data-life="-1" data-player="${idx}" aria-label="玩家 ${idx + 1} 生命 −1"></button>` : `
+      <div class="cp-life">
         <button type="button" class="cp-zone" data-life="-1" data-player="${idx}" aria-label="玩家 ${idx + 1} 生命 −1"></button>
         <span class="cp-num" data-num>${p.life}</span>
-        <button type="button" class="cp-zone" data-life="1" data-player="${idx}" aria-label="玩家 ${idx + 1} 生命 +1"></button>`}
+        <button type="button" class="cp-zone" data-life="1" data-player="${idx}" aria-label="玩家 ${idx + 1} 生命 +1"></button>
       </div>
       <div class="cp-bar">
         <span class="cp-name">玩家 ${idx + 1}</span>
@@ -1919,23 +1921,17 @@ function counterAdjust(playerIdx, field, delta, opponent) {
   if (field === 'life') player.life += delta;
   else if (field === 'poison') player.poison = Math.max(0, player.poison + delta);
   else if (field === 'cmd') {
-    // 指挥官伤害就是生命伤害：+1 伤 → 承受方总生命 −1；点错减回时回 +1
+    // 指挥官伤害就是生命伤害：面板主人是承受方，+1 伤 → 自己的格子 +1、自己的总生命 −1
+    //（点错减回时生命 +1）；来源方面板的数字一动不动
     const before = player.cmd[opponent] || 0;
     const after = Math.max(0, before + delta);
     const applied = after - before;
     player.cmd[opponent] = after;
-    if (applied) {
-      const victim = counterState.players[opponent];
-      victim.life -= applied;
-    }
+    if (applied) player.life -= applied;
   }
   counterSave();
   const panel = counterGrid.querySelector(`.counter-player[data-player="${playerIdx}"]`);
   counterUpdatePanel(panel, playerIdx);
-  // 指挥官伤害的判负在承受方：加完把对手面板也重判一次
-  if (field === 'cmd') {
-    counterUpdatePanel(counterGrid.querySelector(`.counter-player[data-player="${opponent}"]`), opponent);
-  }
 }
 
 function counterStopHold() {
@@ -1945,29 +1941,43 @@ function counterStopHold() {
   counterRepeatTimer = null;
 }
 
-// 大命中区：按下即生效，长按 0.45s 后每 0.16s 连跳
+// 大命中区与毒/指挥官小钮同款节奏：按下即生效，长按 0.45s 后每 0.16s 连跳。
+// 小钮不 preventDefault（它们在可滚动的特殊计数窗里，滚动起手落在钮上也要能滚）；
+// click 路径只留给键盘回车/读屏激活（detail===0），指针路径在按下时已生效，别双计
 counterGrid.addEventListener('pointerdown', (event) => {
-  const zone = event.target.closest('[data-life]');
+  const zone = event.target.closest('[data-life], [data-poison], [data-cmd]');
   if (!zone) return;
-  event.preventDefault();
+  if (zone.dataset.life !== undefined) event.preventDefault();
   const idx = Number(zone.dataset.player);
-  const delta = Number(zone.dataset.life);
-  counterAdjust(idx, 'life', delta);
+  const fire = () => {
+    if (zone.dataset.life !== undefined) counterAdjust(idx, 'life', Number(zone.dataset.life));
+    else if (zone.dataset.poison !== undefined) counterAdjust(idx, 'poison', Number(zone.dataset.poison));
+    else counterAdjust(idx, 'cmd', Number(zone.dataset.cmd), Number(zone.dataset.opponent));
+  };
+  fire();
   counterStopHold();
   counterHoldTimer = setTimeout(() => {
-    counterRepeatTimer = setInterval(() => counterAdjust(idx, 'life', delta), 160);
+    counterRepeatTimer = setInterval(fire, 160);
   }, 450);
 });
 window.addEventListener('pointerup', counterStopHold);
 window.addEventListener('pointercancel', counterStopHold);
 counterGrid.addEventListener('contextmenu', (event) => {
-  if (event.target.closest('[data-life]')) event.preventDefault();
+  if (event.target.closest('[data-life], [data-poison], [data-cmd]')) event.preventDefault();
 });
 counterGrid.addEventListener('click', (event) => {
   const poison = event.target.closest('[data-poison]');
-  if (poison) { counterAdjust(Number(poison.dataset.player), 'poison', Number(poison.dataset.poison)); return; }
+  if (poison) {
+    if (event.detail > 0) return;
+    counterAdjust(Number(poison.dataset.player), 'poison', Number(poison.dataset.poison));
+    return;
+  }
   const cmd = event.target.closest('[data-cmd]');
-  if (cmd) { counterAdjust(Number(cmd.dataset.player), 'cmd', Number(cmd.dataset.cmd), Number(cmd.dataset.opponent)); return; }
+  if (cmd) {
+    if (event.detail > 0) return;
+    counterAdjust(Number(cmd.dataset.player), 'cmd', Number(cmd.dataset.cmd), Number(cmd.dataset.opponent));
+    return;
+  }
   const toggle = event.target.closest('[data-extra-toggle]');
   if (toggle) {
     const extra = toggle.closest('.counter-player').querySelector('[data-extra]');
