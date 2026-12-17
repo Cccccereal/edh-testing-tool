@@ -130,7 +130,7 @@ input, textarea { caret-color: var(--accent); }
 .impact-hint, .manabase-curve-hint, .manabase-formula, .manabase-color-meta,
 .construction-hint, .construction-metric > p, .construction-metric li span,
 .suggestions-summary, .suggestion-item p, .suggestion-heading small,
-.provider-disclosure, .provider-error, .provider-muted,
+.provider-read, .provider-disclosure, .provider-error, .provider-muted,
 .form-message, .warning, .combo-result, .combo-card details:not(.mtg-card), .combo-card li,
 .recommendation-card > p, .recommendation-fills span,
 .editor-dirty-note, .decklist-filter-note, .editor-compare-note,
@@ -573,11 +573,13 @@ html { overflow-x: clip; }
   /* 堆叠后两条左对齐：竖分隔线与缩进是并排布局的语言 */
   .bracket-value + .bracket-value { border-left: 0; padding-left: 0; }
 }
-/* 指标不再是描边小格：开放式两列，大数字 + 小写标签，行距自带分组。 */
+/* 指标不再是描边小格：开放式两列，大数字 + 小写标签，行距自带分组。
+   数字降到 20px 事实档（2026-12-18）：efficiency/impact/score 是公式的
+   原始中间值，无量纲无基准，不该和 Bracket 档位徽抢视觉权重 */
 .metric-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 28px; }
 .metric { background: transparent; padding: 0; }
 .metric small { display: block; margin-bottom: var(--space-2); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-size: var(--text-sm); }
-.metric strong { font-size: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.metric strong { font-size: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .suggestions { margin-top: 28px; padding-top: var(--space-5); border-top: 1px solid var(--hairline); }
 .suggestions-title { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-4); }
 .suggestions-title span { color: var(--ok); font: 700 12px var(--font-ui); letter-spacing: .1em; }
@@ -594,6 +596,10 @@ html { overflow-x: clip; }
 .bracket-enum > span { display: block; margin-bottom: var(--space-2); color: var(--blue); font: 700 12px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
 .bracket-enum ul { margin: 0; padding-left: 20px; display: grid; gap: var(--space-1); }
 .bracket-enum li { color: #d4d2ca; font-size: var(--text-sm); line-height: 1.45; }
+/* 限项枚举卡名旁的费用符号：从牌表反查（查不到回落纯卡名），14px 同
+   construction-card-meta——法术力符号是牌张数据的固有语义 */
+.enum-cost { display: inline-flex; gap: var(--space-1); margin-left: var(--space-1); vertical-align: -1px; }
+.enum-cost .mana-s, .enum-cost .mana-pip { width: 14px; height: 14px; min-width: 14px; font-size: 9px; }
 :root.light-mode .bracket-enum li { color: #2d2e28; }
 @media (max-width: 640px) { .bracket-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bracket-counter:nth-child(odd) { border-left: 0; } }
 .suggestions-title strong { font-size: 20px; }
@@ -622,6 +628,9 @@ html { overflow-x: clip; }
 .suggestion-item p { margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.55; }
 .provider-error { color: #ffc0b5; line-height: 1.6; font-size: var(--text-md); }
 .provider-muted { color: var(--muted); line-height: 1.6; font-size: var(--text-md); }
+/* 大分数下的读数行：一句话讲这个数怎么用（口径细节仍归卡底 disclosure）。
+   静音、文楷，与 provider-muted 同族，放在 hero-metric 与 bracket-pair 之间 */
+.provider-read { margin: var(--space-2) 0 0; color: var(--muted); line-height: 1.55; font-size: var(--text-sm); }
 /* EDH 模型的价格权重披露行：与区块题注同一套「—」引导语言，压在卡底 */
 .provider-disclosure { margin: 20px 0 0; padding-top: var(--space-3); border-top: 1px solid var(--hairline); color: var(--muted); font-size: 13.5px; line-height: 1.55; }
 .provider-disclosure::before { content: "—\00a0"; color: var(--muted); }
@@ -969,6 +978,8 @@ html { overflow-x: clip; }
 .source-badge { color: var(--blue); font: 700 11px var(--font-ui); letter-spacing: .1em; }
 .combo-components { display: flex; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
 .combo-components .mtg-card { flex: 0 0 130px; }
+/* 等式连接符：组合技芯片之间的 "+"（玩家口述组合技的视觉形式），不参与换行收缩 */
+.combo-plus { flex: 0 0 auto; align-self: center; color: var(--muted); font: 700 18px var(--font-ui); line-height: 1; }
 .combo-result { display: grid; grid-template-columns: 70px 1fr; gap: var(--space-3); margin: var(--space-4) 0; color: var(--muted); font-size: var(--text-md); }
 .combo-result strong { color: var(--ink); }
 .combo-card details:not(.mtg-card) { color: var(--muted); font-size: var(--text-md); }

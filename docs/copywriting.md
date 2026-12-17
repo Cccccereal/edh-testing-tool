@@ -67,6 +67,27 @@ Bracket 读写格式（`Bracket 1 → 4`）是刻意保留的英文术语（双�
 
 散点图例（● 超均值 ● 低于均值）接在 `captionImpact` 后面，由代码生成、不占模板。
 
+## 评分卡读数行 + CommanderSalt 建议中文化（2026-12-18）
+
+| key        | 何时出现                | 占位符              | 当前文案                                                          |
+| ---------- | ------------------- | ----------------- | ------------------------------------------------------------- |
+| `readEdh`  | EDH 大分数下的一句读数行    | —                 | 0–10 的强度估计，量的是整副牌的「含金量」；实际按哪档玩，看评估 Bracket。           |
+| `readSalt` | Salt 大分数下的一句读数行     | —                 | CommanderSalt 的强度估计；盐度衡量的是对手面对这套牌的体验——盐度高是「招人厌」，不是「更强」。      |
+| `saltSummary` | Salt 建议开头（summary 句式可识别时） | `{n}` `{cause}` | CommanderSalt 判这套牌落在 {n} 档，主要因为{cause}。                      |
+
+`saltSummaryCauses`：summary 里原因短语的字典（键 = 英文短语小写），现在只认识
+"a power level above its wotc criteria read"；不认识的原因整句保留原文，不硬翻。
+
+**CommanderSalt 建议词表（`saltSuggestions`，按上游 id 映射）**：上游 label/why
+是英文，词表封闭（2026-12-18 盘点共 10 条：staxPresent、powerLevelExceedsWotcBracket、
+manabaseQuality、winconDensity、staxDensity、interactionDensity、loosenStax、
+addTwoCardCombo、addGameChangers、addTutors、addFastMana）。why 里内嵌的数字由
+app.js 用正则从原句提取后填 `{n}`/`{m}`/`{b}`（winconDensity 的「N distinct paths
+and M combo wins」、addGameChangers 的「from N to M or more」、句中 bracket X →
+`{b}`），**提取不到整条回落英文原文，不硬造数字**；未收录的 id 同样回落英文，
+排版不变（`.suggestion-item p` 本身是静音引用体）。上游加新词条时在
+`saltSuggestions` 补一条即可。
+
 ## 术语已定（2026-12-15 拍板）
 
 服务端指标 `wincon`/`finisher` 的名字已在前端改名：**胜负手 → 气宗终端**、

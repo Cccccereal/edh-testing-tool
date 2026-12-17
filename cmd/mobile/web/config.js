@@ -85,6 +85,35 @@ window.PL_CONFIG = Object.freeze({
 
     // 图注
     captionCurve: '法术力曲线——每档非地牌的张数，柱色区分永久物与法术',
-    captionImpact: '单卡权值与费用分布——每点一张牌，横轴法术力值、纵轴单份权值；虚线为非地牌均值。'
+    captionImpact: '单卡权值与费用分布——每点一张牌，横轴法术力值、纵轴单份权值；虚线为非地牌均值。',
+
+    // 评分卡读数行（大分数下的一句话，讲这个数怎么用）。口径细节仍归
+    // provider-disclosure，这里只给用法
+    readEdh: '0–10 的强度估计，量的是整副牌的「含金量」；实际按哪档玩，看评估 Bracket。',
+    readSalt: 'CommanderSalt 的强度估计；盐度衡量的是对手面对这套牌的体验——盐度高是「招人厌」，不是「更强」。',
+
+    // CommanderSalt 建议中文化。summary 是上游自由英文句，只翻认识的句式
+    // （模板 + 原因短语字典）；原因不认识就整句保留原文，不硬翻。
+    saltSummary: 'CommanderSalt 判这套牌落在 {n} 档，主要因为{cause}。',
+    saltSummaryCauses: {
+      'a power level above its wotc criteria read': '强度高过 WotC 规则口径的判读'
+    },
+
+    // 上游 label/why 按 id 映射（词表封闭，2026-12-18 盘点共 10 条）。why 里
+    // 内嵌的数字由 app.js 从原句正则提取后填 {n}/{m}/{b}；提取不到整条回落
+    // 英文原文——不硬造数字。未收录的 id 同样回落英文
+    saltSuggestions: {
+      staxPresent: { label: '锁牌成规模', why: '牌表里的锁牌密度不低，对面的出牌空间会被明显压缩。' },
+      powerLevelExceedsWotcBracket: { label: '强度超出规则口径', why: '整副牌实际打出来有 {n} 档的强度，比单看 WotC 规则口径要高。' },
+      manabaseQuality: { label: '法术力基础讲究', why: '地牌配比优化得当，法术力按曲线如期施放。' },
+      winconDensity: { label: '取胜路线不止一条', why: '取胜路线有 {n} 条，其中组合技 {m} 条。' },
+      staxDensity: { label: '锁牌与资源压制', why: '成规模的锁牌与资源压制拖慢对手，这套牌同时按自己的节奏推进。' },
+      interactionDensity: { label: '干扰配置够量', why: '一套够量的解牌与反制，应对威胁的同时推进自己的计划。' },
+      loosenStax: { label: '给锁牌减密度', why: '把过密的锁牌松一松，牌局不容易锁死，档位判读也会降下来。' },
+      addTwoCardCombo: { label: '加一套双卡组合技', why: '加入能循环、锁场或取胜的双卡组合技，就会触发 {b} 档的判定条件。' },
+      addGameChangers: { label: '加 Game Changer', why: 'Game Changer 从 {n} 张加到 {m} 张以上，牌组就会被推向 {b} 档。' },
+      addTutors: { label: '加检索牌（tutor）', why: '牌表目前没有检索牌；补上 tutor 会把稳定性推向 {b} 档。' },
+      addFastMana: { label: '加快手段力', why: '加速手段目前偏少；补石头与仪式法术会把牌组提速到 {b} 档。' }
+    }
   }
 });

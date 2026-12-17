@@ -2363,14 +2363,19 @@ function render(payload) {
   if (editorCompare) editorCompare.hidden = false;
   document.querySelector('#deck-name').textContent = payload.deck.name || payload.deck.commanders.join(' / ');
   document.querySelector('#deck-meta').textContent = deckMetaText(payload.deck);
+  // 枚举卡名接费用符号用的反查表：限项清单（Game Changers 等）只给卡名，
+  // 费用从自己的牌表里查（查不到的回落纯卡名）。键 = 小写卡名
+  const costByName = new Map((payload.deck_cards || [])
+    .filter((entry) => entry.card && entry.card.name)
+    .map((entry) => [String(entry.card.name).toLowerCase().trim(), entry.card]));
   renderProvider('salt', payload.results.commandersalt, [
-    ['salt', 'Salt'], ['combo', 'Combo'], ['synergy', 'Synergy'], ['threat', 'Threat']
-  ]);
+    ['salt', '盐度'], ['combo', '组合技'], ['synergy', '协同'], ['threat', '威胁']
+  ], costByName);
   renderProvider('edh', payload.results.edhpowerlevel, [
-    ['efficiency', 'Efficiency'], ['impact', 'Impact'],
-    ['score', 'Score'],
+    ['efficiency', '效率'], ['impact', '权值'],
+    ['score', '总分'],
     ['average_playability', '平均可施放率', 'Playability：按当前法术力基础，估算抽到（费用+7）张牌时，产费颜色与地的数量足以施放每张非地牌的复合概率，再对全牌组取平均偏低说明法术力源偏少或颜色配比有偏差，不代表牌本身弱']
-  ]);
+  ], costByName);
   warning.hidden = !payload.warnings?.length;
   warning.textContent = payload.warnings?.join(' ') || '';
   // 新的一副牌从「没点过柱子」开始：上一副留下的档位不能筛这份新牌表
@@ -3051,6 +3056,12 @@ function renderCardImpacts(points, deckCards) {
     <p class="chart-caption">${escapeHTML(copyText('captionImpact', '图 2 · 单卡权值与费用分布——每点一张牌，横轴法术力值、纵轴单份权值；虚线为非地牌均值。'))}<span class="impact-legend">${legend}</span></p>`;
 }
 
+// 组合技排成等式：芯片之间补 "+" 连接符——玩家口述组合技的视觉形式，
+// 读作「A + B + C」而不是一排孤立的卡。缺件卡的虚框芯片照常参与等式
+function joinComboEquation(parts) {
+  return parts.filter(Boolean).join('<span class="combo-plus" aria-hidden="true">+</span>');
+}
+
 function renderCombos(combos, suggestions) {
   const section = document.querySelector('#combo-section');
   const container = document.querySelector('#combo-list');
@@ -3060,7 +3071,7 @@ function renderCombos(combos, suggestions) {
   container.innerHTML = combos.map((combo) => `
     <article class="combo-card">
       <div class="combo-header"><div><span class="source-badge">COMMANDER SPELLBOOK</span>${comboCategoryBadge(combo)}<h3>${escapeHTML(combo.name)}</h3></div>${combo.source_url ? `<a href="${safeExternalHref(combo.source_url, 'https://commanderspellbook.com/')}" target="_blank" rel="noopener noreferrer">查看来源 ↗</a>` : ''}</div>
-      <div class="combo-components">${(combo.components || []).map((item) => renderCard({ ...item, editor: false })).join('')}</div>
+      <div class="combo-components">${joinComboEquation((combo.components || []).map((item) => renderCard({ ...item, editor: false })))}</div>
       ${combo.result ? `<p class="combo-result"><strong>结果</strong>${escapeHTML(combo.result)}</p>` : ''}
       ${combo.steps?.length ? `<details><summary>执行步骤</summary><ol>${combo.steps.map((step) => `<li>${escapeHTML(step)}</li>`).join('')}</ol></details>` : ''}
     </article>`).join('');
@@ -3069,7 +3080,10 @@ function renderCombos(combos, suggestions) {
   suggestionList.innerHTML = nearMisses.map((suggestion) => `
     <article class="combo-card combo-suggestion-card">
       <div class="combo-header"><div><span class="source-badge">SPELLBOOK · 组合缺件</span>${comboCategoryBadge(suggestion)}<h3>${escapeHTML(suggestion.name)}</h3></div>${suggestion.source_url ? `<a href="${safeExternalHref(suggestion.source_url, 'https://commanderspellbook.com/')}" target="_blank" rel="noopener noreferrer">查看来源 ↗</a>` : ''}</div>
-      <div class="combo-components">${(suggestion.owned || []).map((item) => renderCard({ ...item, editor: false })).join('')}${(suggestion.missing || []).map((item) => `<div class="combo-missing-card">${renderCard({ ...item, editor: false })}<span class="combo-missing-pill">＋缺 ${escapeHTML(String(item.quantity || 1))} 张</span></div>`).join('')}</div>
+      <div class="combo-components">${joinComboEquation([
+        ...(suggestion.owned || []).map((item) => renderCard({ ...item, editor: false })),
+        ...(suggestion.missing || []).map((item) => `<div class="combo-missing-card">${renderCard({ ...item, editor: false })}<span class="combo-missing-pill">＋缺 ${escapeHTML(String(item.quantity || 1))} 张</span></div>`)
+      ])}</div>
       ${suggestion.result ? `<p class="combo-result"><strong>成组合后</strong>${escapeHTML(suggestion.result)}</p>` : ''}
     </article>`).join('');
 }
@@ -4172,7 +4186,7 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hi
 window.addEventListener('scroll', hideCardPreview, { passive: true });
 window.addEventListener('resize', hideCardPreview);
 
-function renderProvider(prefix, provider, secondaryMetrics) {
+function renderProvider(prefix, provider, secondaryMetrics, costByName) {
   const status = document.querySelector(`#${prefix}-status`);
   const content = document.querySelector(`#${prefix}-content`);
   if (!provider || provider.status !== 'success') {
@@ -4202,8 +4216,8 @@ function renderProvider(prefix, provider, secondaryMetrics) {
     .join('');
   const brackets = renderBrackets(metrics);
   const suggestions = prefix === 'salt'
-    ? renderSuggestions(metrics.suggestions)
-    : renderEDHBracketDetails(metrics.bracket_details);
+    ? renderSuggestions(metrics.suggestions, metrics)
+    : renderEDHBracketDetails(metrics.bracket_details, costByName);
   // EDH 模型披露：单卡评分 = 牌价轴 + EDHREC 热度轴，这里报出牌价在实际评分
   // 里的占比（旧缓存载荷没有该指标时整行不渲染）——衡量的是牌组含金量，
   // 不是对局强度，让用户自己掂量信不信。超编牌组（如 Whtz 主将）另行注明
@@ -4220,15 +4234,19 @@ function renderProvider(prefix, provider, secondaryMetrics) {
   const disclosure = prefix === 'edh' && disclosureBody
     ? `<p class="provider-disclosure">${disclosureBody}</p>`
     : '';
+  // 大分数下的读数行：一句话讲这个数怎么用（口径细节仍归 disclosure，这里只给用法）
+  const read = copyText(prefix === 'edh' ? 'readEdh' : 'readSalt', '');
+  const readLine = read ? `<p class="provider-read">${escapeHTML(read)}</p>` : '';
   content.innerHTML = `
     <div class="hero-metric"><strong>${power}</strong><span>/ 10 Power Level</span></div>
+    ${readLine}
     ${brackets}
     <div class="metric-list">${list}</div>
     ${suggestions}
     ${disclosure}`;
 }
 
-function renderEDHBracketDetails(details) {
+function renderEDHBracketDetails(details, costByName) {
   if (!details || typeof details !== 'object') return '';
   const reasons = Array.isArray(details.rules_bracket_reasons)
     ? details.rules_bracket_reasons.map((reason) => String(reason ?? '').trim()).filter(Boolean)
@@ -4246,10 +4264,16 @@ function renderEDHBracketDetails(details) {
   const fired = counters.filter(([, value]) => value > 0);
   const counterChips = fired.map(([label, value]) => `<span class="bracket-counter"><strong>${value}</strong><small>${escapeHTML(label)}</small></span>`).join('');
   const cleanLine = !fired.length ? '<p class="bracket-clean">五项限项计数全为零——规则 Bracket 未被限项抬升。</p>' : '';
+  // 枚举卡名旁接费用符号：费用从牌表反查（costByName 由 render() 传入），
+  // 查不到（双面牌异名等）回落纯卡名，不硬造
   const enumerations = fired
     .filter(([, , names]) => Array.isArray(names) && names.length)
     .map(([label, , names]) => {
-      const list = names.map((name) => `<li>${escapeHTML(name)}</li>`).join('');
+      const list = names.map((name) => {
+        const card = costByName && costByName.get(String(name).toLowerCase().trim());
+        const cost = card ? deckRowCost(card) : '';
+        return `<li>${escapeHTML(name)}${cost ? `<span class="enum-cost" aria-hidden="true">${cost}</span>` : ''}</li>`;
+      }).join('');
       return `<div class="bracket-enum"><span>${escapeHTML(label)}</span><ul>${list}</ul></div>`;
     }).join('');
   if (!reasons.length && !evaluatedReason && !counterChips && !cleanLine && !enumerations) return '';
@@ -4278,7 +4302,7 @@ function splitEDHReason(reason) {
   return [normalized.slice(0, separator), normalized.slice(separator + 3)];
 }
 
-function renderSuggestions(suggestions) {
+function renderSuggestions(suggestions, metrics) {
   if (!suggestions || typeof suggestions !== 'object') return '';
   // Groups that start collapsed: their contents are long and rarely read up front.
   // The heading stays clickable to expand on demand.
@@ -4292,7 +4316,7 @@ function renderSuggestions(suggestions) {
   const renderedGroups = groups.map(([key, title, description]) => {
     const items = Array.isArray(suggestions[key]) ? suggestions[key] : [];
     if (!items.length) return '';
-    const rows = items.map(renderSuggestionItem).filter(Boolean).join('');
+    const rows = items.map((item) => renderSuggestionItem(item, metrics)).filter(Boolean).join('');
     if (!rows) return '';
     const collapsed = collapseByDefault.has(key);
     return `
@@ -4305,7 +4329,7 @@ function renderSuggestions(suggestions) {
         </div>
       </section>`;
   }).filter(Boolean).join('');
-  const summary = String(suggestions.summary ?? '').trim();
+  const summary = translateSaltSummary(String(suggestions.summary ?? '').trim());
   if (!renderedGroups && !summary) return '';
   return `
     <section class="suggestions">
@@ -4315,10 +4339,60 @@ function renderSuggestions(suggestions) {
     </section>`;
 }
 
-function renderSuggestionItem(item) {
+// —— CommanderSalt 建议中文化 ——
+// 上游的 label/why 是英文，建议词表封闭（见 config copy.saltSuggestions 的盘点
+// 注）。按 item.id 映射翻译；why 里内嵌的数字用正则从原句提取后填模板，
+// 提取不到整条回落英文原文——宁可不翻，不硬造数字。未收录的 id 同样回落。
+const SALT_WHY_PATTERNS = {
+  winconDensity: { re: /(\d+)\s+distinct paths and (\d+)\s+combo wins/, keys: ['n', 'm'] },
+  addGameChangers: { re: /Going from (\d+) to (\d+) or more/, keys: ['n', 'm'] }
+};
+
+function saltSuggestionCopy(item, metrics) {
+  const copy = (window.PL_CONFIG && window.PL_CONFIG.copy) || {};
+  const table = copy.saltSuggestions || {};
+  const entry = table[item.id];
+  if (!entry || typeof entry !== 'object') return null;
+  const params = {};
+  const pattern = SALT_WHY_PATTERNS[item.id];
+  if (pattern) {
+    const match = String(item.why ?? '').match(pattern.re);
+    if (!match) return null;
+    pattern.keys.forEach((key, i) => { params[key] = formatNumber(Number(match[i + 1]), 0); });
+  }
+  if (item.id === 'powerLevelExceedsWotcBracket') {
+    // 优先用自家 metrics 的评估档位；旧载荷缺了再从原句抓
+    const bracket = Number(metrics && metrics.evaluated_bracket);
+    const fallback = String(item.why ?? '').match(/plays like bracket (\d+)/);
+    if (!bracket && !fallback) return null;
+    params.n = formatNumber(bracket || Number(fallback[1]), 0);
+  }
+  const bracketMatch = String(item.why ?? '').match(/bracket (\d+)/);
+  if (bracketMatch) params.b = bracketMatch[1];
+  const why = fillTemplate(String(entry.why || ''), params);
+  if (/\{\w+\}/.test(why)) return null; // 模板缺参：不翻，回落原文
+  const label = String(entry.label || '').trim();
+  if (!label && !why) return null;
+  return { label, why };
+}
+
+// CommanderSalt 的 summary 是自由英文句：认识这个句式就翻（模板与原因短语
+// 字典在 copy 段），原因短语不认识就整句保留原文。
+function translateSaltSummary(raw) {
+  if (!raw) return raw;
+  const match = raw.match(/^This deck lands at bracket (\d+), driven mainly by (.+?)\.?$/);
+  if (!match) return raw;
+  const copy = (window.PL_CONFIG && window.PL_CONFIG.copy) || {};
+  const cause = ((copy.saltSummaryCauses || {})[match[2].trim().toLowerCase()]) || '';
+  if (!cause) return raw;
+  return fillTemplate(copyText('saltSummary', 'CommanderSalt 判这套牌落在 {n} 档，主要因为{cause}。'), { n: formatNumber(Number(match[1]), 0), cause });
+}
+
+function renderSuggestionItem(item, metrics) {
   if (!item || typeof item !== 'object') return '';
-  const title = String(item.label || humanizeID(item.id) || '').trim();
-  const why = String(item.why ?? '').trim();
+  const translated = saltSuggestionCopy(item, metrics);
+  const title = translated ? translated.label : String(item.label || humanizeID(item.id) || '').trim();
+  const why = translated ? translated.why : String(item.why ?? '').trim();
   if (!title && !why) return '';
   const sentiment = ['caution', 'warning'].includes(String(item.sentiment).toLowerCase()) ? ' caution' : '';
   const direction = item.direction === 'up' ? '↑' : item.direction === 'down' ? '↓' : '';
