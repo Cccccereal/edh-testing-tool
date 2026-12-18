@@ -976,10 +976,13 @@ html { overflow-x: clip; }
 .combo-header h3 { margin: var(--space-2) 0 20px; font-size: 23px; }
 .combo-header a { color: var(--blue); font-size: var(--text-sm); text-decoration: none; }
 .source-badge { color: var(--blue); font: 700 11px var(--font-ui); letter-spacing: .1em; }
-.combo-components { display: flex; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
-.combo-components .mtg-card { flex: 0 0 130px; }
-/* 等式连接符：组合技芯片之间的 "+"（玩家口述组合技的视觉形式），不参与换行收缩 */
-.combo-plus { flex: 0 0 auto; align-self: center; color: var(--muted); font: 700 18px var(--font-ui); line-height: 1; }
+/* 组合件等式行学 Pickups 的「吃满」观感（.recommendation-row auto-fit 同款）：
+   卡牌从固定 130px 芯片改为可伸缩瓦片——grow 把 2-3 张卡的小组合拉满整行，
+   basis 150px 只定折行阈值；窄屏折行代替横向滚动，不再拖拽 */
+.combo-components { display: flex; flex-wrap: wrap; gap: var(--space-3); padding-bottom: var(--space-2); }
+.combo-components .mtg-card { flex: 1 1 150px; }
+/* 等式连接符：组合技瓦片之间的 "+"（玩家口述组合技的视觉形式），固定宽不参与伸缩 */
+.combo-plus { flex: 0 0 auto; align-self: center; color: var(--muted); font: 700 22px var(--font-ui); line-height: 1; }
 .combo-result { display: grid; grid-template-columns: 70px 1fr; gap: var(--space-3); margin: var(--space-4) 0; color: var(--muted); font-size: var(--text-md); }
 .combo-result strong { color: var(--ink); }
 .combo-card details:not(.mtg-card) { color: var(--muted); font-size: var(--text-md); }
@@ -994,7 +997,7 @@ html { overflow-x: clip; }
 .combo-suggestion-heading { margin: 36px 0 20px; padding-top: var(--space-5); border-top: 1px dashed var(--line); }
 .combo-suggestion-heading h3 { margin: 0 0 var(--space-2); font-size: 19px; }
 .combo-suggestion-heading p { margin: 0; color: var(--muted); font-size: 13.5px; }
-.combo-missing-card { position: relative; flex: 0 0 130px; }
+.combo-missing-card { position: relative; flex: 1 1 150px; }
 .combo-missing-card .mtg-card { outline: 2px dashed color-mix(in srgb, var(--ok) 65%, transparent); outline-offset: 3px; }
 .combo-missing-pill { position: absolute; top: -9px; right: 6px; z-index: 1; padding: var(--space-1) var(--space-2); background: var(--surface); border: 1px solid var(--line); color: var(--ink); font: 600 11px var(--font-ui); letter-spacing: .04em; }
 /* 入口群组：四项水平并列（主入口墨色 + 次入口灰档 + 外链），窄屏折行。
