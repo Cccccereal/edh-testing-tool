@@ -2506,16 +2506,38 @@ function renameServerLabel(label) {
 // 胜负手的口径（拥有者反馈）：牌面胜负 / 制胜组合 / 大直伤三类满足其一即有
 // 取胜路线，没有「差几张取胜」这回事——有货就不进「缺」的口吻；三类全空
 // （挂零）才是值得开口的真发现
-/** @param {Array<{id?: string, label: string, actual: number, gap: number}>} metrics */
+// 收尾三选一的三条路线 id（与 internal/service/health scoreRoleDeficits 的
+// winCluster 同口径：文本致胜 / 大威胁收尾 / 打穿阻挡，一条过线即有取胜路线）
+const WIN_ROUTE_IDS = ['wincon', 'finisher', 'evasive'];
+
+/** @param {Array<{id?: string, label: string, actual: number, gap: number, status?: string}>} metrics */
 function constructionFindings(metrics) {
   const gaps = (Array.isArray(metrics) ? metrics : []).filter((metric) => Number(metric.gap) > 0);
-  // 胜负手一律不进「缺」的池子（两类分支见下）：有货 = 有路线，不叫缺；
-  // 挂零 = 没有取胜路线，是比差几张更要紧的事，由 winconEmpty 单独开口
+  // 收尾路线判定（旧实现只看胜负手一条挂零，剑宗终端/穿透已充分也会误判
+  // 「取胜路线没成型」，与健康分的收尾簇矛盾）：
+  //   - winconEmpty（「取胜路线没成型」级真发现）：三条路线 actual 全部挂零；
+  //   - winRoutesUnlined（降一级的提醒）：三条都有缺口但没全零（均未过线）。
+  // 任何一条过线就闭嘴——有货不叫缺。胜负手仍不进 top 的「缺」池子。
+  const byId = new Map((Array.isArray(metrics) ? metrics : []).map((metric) => [metric.id, metric]));
+  const routeById = (id) => byId.get(id);
+  const winconEmpty = WIN_ROUTE_IDS.every((id) => {
+    const metric = routeById(id);
+    return !!metric && Number(metric.actual) === 0;
+  });
+  const winRoutesUnlined = !winconEmpty && WIN_ROUTE_IDS.every((id) => {
+    const metric = routeById(id);
+    return !!metric && metric.status === 'short' && Number(metric.gap) > 0;
+  });
   const top = gaps
     .filter((metric) => metric.id !== 'wincon')
     .sort((a, b) => Number(b.gap) - Number(a.gap))[0] || null;
-  const winconEmpty = gaps.some((metric) => metric.id === 'wincon' && Number(metric.actual) === 0);
-  return { hasGaps: gaps.length > 0, top, winconEmpty };
+  return { hasGaps: gaps.length > 0, top, winconEmpty, winRoutesUnlined };
+}
+
+// 三条收尾路线的显示名（labels 覆盖改名后跟着换），给副题模板填 {routes}
+function winRouteLabels(metrics) {
+  const byId = new Map((Array.isArray(metrics) ? metrics : []).map((metric) => [metric.id, metric]));
+  return WIN_ROUTE_IDS.map((id) => byId.get(id)).filter(Boolean).map(metricLabel).join('、');
 }
 
 // 导语判词（印刷报告的 standfirst）：上文导语段用完整句子陈述「坐哪一档、
@@ -2553,7 +2575,7 @@ function renderVerdict(payload) {
     // 构筑概览的「偏差」数字
     clauses.push(`<strong>${gaps.map((metric) => escapeHTML(metricLabel(metric))).join('</strong>、<strong>')}</strong>较少`);
     if (finding.winconEmpty) {
-      leadParts.push(fillTemplate(copyText('leadWinconEmpty', '取胜路线还没成型——牌面胜负、制胜组合、大直伤三类现在都空着。'), {}));
+      leadParts.push(fillTemplate(copyText('leadWinconEmpty', '取胜路线还没成型——气宗终端、剑宗终端、穿透三条收尾路线全部空着。'), {}));
     } else if (finding.top) {
       leadParts.push(fillTemplate(copyText('leadGapTop', '构筑最缺{label}，还差 {gap}。'), { label: escapeHTML(metricLabel(finding.top)), gap: formatNumber(Number(finding.top.gap), 0) }));
     }
@@ -2812,17 +2834,20 @@ function renderConstructionReport(report, deckCards) {
   const container = document.querySelector('#construction-metrics');
   const metrics = Array.isArray(report?.metrics) ? report.metrics : [];
   section.hidden = !metrics.length;
-  // 副题说结论（三审后 A1）：给出缺口最深的一类，替代静态说明；
-  // 胜负手三类全空才算真发现（有货不叫缺，见 constructionFindings）
+  // 副题说结论（三审后 A1）：给出缺口最深的一类，替代静态说明。
+  // 收尾三选一口径（见 constructionFindings）：三条路线全零才说「取胜路线
+  // 还没成型」；三条都没过线但没全零降一级提醒；任何一条过线就回到常规缺口
   const note = document.querySelector('#construction-note');
   if (note) {
     const finding = constructionFindings(metrics);
-    const winconMetric = metrics.find((metric) => metric.id === 'wincon');
+    const routes = winRouteLabels(metrics);
     note.textContent = finding.winconEmpty
-      ? fillTemplate(copyText('noteConstructionWinconEmpty', '取胜路线还没成型（{label}三类皆空）'), { label: winconMetric ? metricLabel(winconMetric) : '胜负手' })
-      : finding.top
-        ? fillTemplate(copyText('noteConstructionTop', '缺口最深的是{label}，还差 {gap}'), { label: metricLabel(finding.top), gap: formatNumber(Number(finding.top.gap), 0) })
-        : copyText('noteNoGaps', '六类构筑件无偏差');
+      ? fillTemplate(copyText('noteConstructionWinconEmpty', '取胜路线还没成型（{routes}三条收尾路线全空）'), { routes })
+      : finding.winRoutesUnlined
+        ? fillTemplate(copyText('noteWinRoutesUnlined', '收尾路线均未过线（{routes}，一条过线即可）'), { routes })
+        : finding.top
+          ? fillTemplate(copyText('noteConstructionTop', '缺口最深的是{label}，还差 {gap}'), { label: metricLabel(finding.top), gap: formatNumber(Number(finding.top.gap), 0) })
+          : copyText('noteNoGaps', '六类构筑件无偏差');
   }
   const winconCombos = Number(report?.wincon_combo_count || 0);
   // 分类条目带缩略图与类型/费用：新玩家不认识英文名，靠图 + 悬停中文规则文本识别。

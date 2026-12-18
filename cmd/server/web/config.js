@@ -80,7 +80,9 @@ window.PL_CONFIG = Object.freeze({
     noteColorShort: '{colors}色来源比较紧缩',
     noteColorOk: '法术力来源堪堪够用',
     noteConstructionTop: '缺口最深的是{label}，预期偏差 {gap}',
-    noteConstructionWinconEmpty: '取胜路线还没成型（{label}三类皆空）',
+    // 收尾三选一（与健康分 winCluster 同口径）：{routes} = 三条收尾路线显示名
+    noteConstructionWinconEmpty: '取胜路线还没成型（{routes}三条收尾路线全空）',
+    noteWinRoutesUnlined: '收尾路线均未过线（{routes}，一条过线即可）',
     noteNoGaps: '构筑件没什么大偏差',
 
     // 图注

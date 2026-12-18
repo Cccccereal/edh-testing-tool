@@ -22,7 +22,7 @@
 | `leadBracketHigher` | 强度档 > 限制档   | `{rules}` `{evaluated}`        | 按委员会评级算是 {rules} 档的牌，强度预计接近 {evaluated} 档，建议考虑一下对手的强度。 |
 | `leadBracketSame`   | 两者一致        | `{rules}`                      | 委员会评级和预计强度都在 {rules} 档，大大方方玩。                           |
 | `leadGapTop`        | 有可数的构筑缺口    | `{label}` `{gap}`              | 构筑比较缺{label}，增添 {gap}张左右为宜。                             |
-| `leadWinconEmpty`   | 气宗终端挂零（三类全空） | —                              | 取胜路线并未成型，有比较明显的终端缺陷。                                    |
+| `leadWinconEmpty`   | 三条收尾路线全部挂零 | —                              | 取胜路线并未成型，有比较明显的终端缺陷。                                    |
 | `leadNoGaps`        | 无任何缺口       | —                              | 构筑上没有明显缺口。                                              |
 | `leadManaBothOk`    | 地数、颜色都达标    | —                              | 配地和法术力来源堪堪够用。                                           |
 | `leadManaShort`     | 缺地（差 2 张以上） | `{word}` `{actual}` `{target}` | 地{word}（{actual} 对 {target}）                            |
@@ -55,8 +55,17 @@ Bracket 读写格式（`Bracket 1 → 4`）是刻意保留的英文术语（双�
 | `noteColorShort`              | Manabase 副题·颜色半句    | `{colors}`            | {colors}来源比较紧缩                        |
 | `noteColorOk`                 | 同上（达标时）             | —                     | 法术力来源堪堪够用                             |
 | `noteConstructionTop`         | The Build 副题        | `{label}` `{gap}`     | 缺口最深的是{label}，预期偏差 {gap}              |
-| `noteConstructionWinconEmpty` | The Build 副题（气宗终端挂零） | `{label}`             | 取胜路线还没成型（{label}三类皆空）                 |
+| `noteConstructionWinconEmpty` | The Build 副题（三条收尾路线全零） | `{routes}`           | 取胜路线还没成型（{routes}三条收尾路线全空）            |
+| `noteWinRoutesUnlined`        | The Build 副题（三条都没过线但没全零） | `{routes}`          | 收尾路线均未过线（{routes}，一条过线即可）             |
 | `noteNoGaps`                  | The Build 副题（无缺口）   | —                     | 构筑件没什么大偏差 |
+
+**收尾三选一口径（2026-12-18 修正，与 health.go `scoreRoleDeficits` 的 winCluster
+同口径）**：气宗终端 / 剑宗终端 / 穿透是三条**替代的**收尾路线（文本致胜、大威胁
+收尾、打穿阻挡），一条过线即有取胜路线。旧实现只看气宗终端一条挂零就判「取胜
+路线没成型」，剑宗终端 6/5、穿透 7/6 已充分也会误说「三类皆空」。现在：三条
+actual 全零才说「取胜路线没成型」（导语 + 副题强档）；三条都有缺口但没全零降为
+副题提醒「均未过线」；任何一条过线就闭嘴。`{routes}` 由前端按 labels 覆盖后的
+显示名拼接，改名自动跟随。
 
 ## 图注
 
